@@ -1,0 +1,11 @@
+# Byggloopens körningstillstånd och grindloggar. Kan raderas när som helst.
+.bygg/
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+# Lokala Claude Code-inställningar
+.claude/settings.local.json
+.claude/worktrees/

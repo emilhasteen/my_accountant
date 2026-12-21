@@ -1,0 +1,29 @@
+# Samma grind som Stop-hooken kör lokalt. Rött = ingen merge.
+# Avstängd tills systemet går att använda: körs bara manuellt. Slå på igen genom att
+# lägga tillbaka pull_request, merge_group och push till main under "on".
+name: grind
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  grind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Installera uv
+        run: pipx install uv
+      - name: Installera beroenden
+        run: uv sync --locked
+      - name: make gate
+        env:
+          BYGG_BAS: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: make gate
+      - name: Visa hela grindloggen vid fel
+        if: failure()
+        run: cat .bygg/grind.log || true
