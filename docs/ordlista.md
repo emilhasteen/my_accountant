@@ -36,6 +36,9 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 | årsbokslut, förenklat årsbokslut | `year_end_closing`, `simplified_year_end_closing` | EF |
 | bokslut | `closing` | |
 | uppbokning | `accrual_entry` | vid kontantmetodens årsslut |
+| aktivitet (i kalendern) | `CalendarActivity` | en återkommande skyldighet med sista dag |
+| arbetsgivardeklaration | `employer_return` | lämnas per månad |
+| preliminärskatt, debiterad | `preliminary_tax` | F-skatt eller SA-skatt |
 | företagsprofil | `CompanyProfile` | per tenant, i databasen |
 | regelpaket | `RulePackage` | versionerad regeldata |
 | regelparameter | `rule_parameter` | t.ex. antal dagar för senareläggning |

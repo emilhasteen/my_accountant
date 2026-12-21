@@ -1,0 +1,50 @@
+# language: sv
+# Utkast. Datumen är kontrollerade mot Skatteverkets webbplats i december 2026.
+Egenskap: Kalendern räknar fram bolagets återkommande aktiviteter
+
+  # SFL 26 kap.
+  Abstrakt Scenario: Kvartalsmoms förfaller i andra månaden efter kvartalet
+    Givet ett aktiebolag med kvartalsmoms
+    När aktiviteten "moms" för "<kvartal>" beräknas
+    Så är sista dagen "<datum>"
+
+    Exempel:
+      | kvartal | datum      |
+      | 2027-Q1 | 2027-05-12 |
+      | 2027-Q2 | 2027-08-17 |
+      | 2027-Q3 | 2027-11-12 |
+
+  # SFL 26 kap.
+  Abstrakt Scenario: Arbetsgivardeklarationen flyttas till nästa vardag
+    Givet ett aktiebolag som är arbetsgivare med högst 40 mnkr i omsättning
+    När aktiviteten "arbetsgivardeklaration" för "<månad>" beräknas
+    Så är sista dagen "<datum>"
+
+    Exempel:
+      | månad   | datum      |
+      | 2026-12 | 2027-01-18 |
+      | 2027-01 | 2027-02-12 |
+      | 2027-05 | 2027-06-14 |
+      | 2027-07 | 2027-08-17 |
+
+  # SFL 26 kap.
+  Scenario: Påsken flyttar fristen för ett större bolag
+    Givet ett aktiebolag som är arbetsgivare med över 40 mnkr i omsättning
+    När aktiviteten "arbetsgivardeklaration" för "2027-02" beräknas
+    Så är sista dagen "2027-03-30"
+
+  # ABL 7 kap. 10 §
+  Scenario: Årsstämman följer räkenskapsårets slut
+    Givet ett aktiebolag med räkenskapsår som slutar "2026-12-31"
+    När aktiviteten "årsstämma" beräknas
+    Så är sista dagen "2027-06-30"
+
+  Scenario: En enskild firma utan anställda har inga bolagsaktiviteter
+    Givet en enskild firma som inte är arbetsgivare
+    När kalendern för 2027 beräknas
+    Så saknas "årsstämma", "årsredovisning" och "arbetsgivardeklaration"
+
+  Scenario: En saknad uppgift ger ett fel i stället för ett gissat datum
+    Givet ett momsregistrerat aktiebolag utan angiven momsperiod
+    När kalendern för 2027 beräknas
+    Så underkänns den med felet "INCOMPLETE_PROFILE" för fältet "vat_period"
