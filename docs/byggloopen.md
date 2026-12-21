@@ -17,7 +17,7 @@ appens egna agenter bokför. De två hålls isär. Beslutet finns i
 | `grindtolk` | `.claude/agents/grindtolk.md` | sammanfattar röda grindar kort (Haiku 5.5) |
 | Hooks | `.claude/settings.json` | PreToolUse låser filer, Stop/SubagentStop kör grinden |
 | Verktyg | `tools/bygg.py` | graf, reservation, grind, körningstillstånd |
-| CI | `.github/workflows/grind.yml` | samma `make gate` på varje PR och i mergekön |
+| CI | `.github/workflows/grind.yml` | samma `make gate`; avstängd tills vidare, körs bara manuellt |
 
 ## Byggrafen
 

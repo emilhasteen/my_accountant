@@ -22,7 +22,8 @@ testar det. Källa: designdokumentet, avsnittet "Verifieringsmönster för kvali
 
 ## Grindar
 
-`make gate` är samma lokalt, i Stop-hooken och i CI. Steg i dag:
+`make gate` är samma lokalt, i Stop-hooken och i CI. CI är avstängd tills systemet
+går att använda; då gäller den lokala grinden och Stop-hooken. Steg i dag:
 
 1. `specgraf`: headrarna är giltiga, inga cykler, alla beroenden och kontextfiler finns.
 2. `drift`: all kod under `src/`, `tests/`, `tools/` hör till en nod, och varje byggd

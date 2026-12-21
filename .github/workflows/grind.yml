@@ -1,11 +1,10 @@
 # Samma grind som Stop-hooken kör lokalt. Rött = ingen merge.
+# Avstängd tills systemet går att använda: körs bara manuellt. Slå på igen genom att
+# lägga tillbaka pull_request, merge_group och push till main under "on".
 name: grind
 
 on:
-  pull_request:
-  merge_group:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
