@@ -1,0 +1,63 @@
+# Arkitektur i korthet
+
+Källa: designdokumentet "Arkitektur för agentisk bokföringsapp". Beslut som styr
+koden finns som ADR:er i [adr/](adr/README.md); den här filen är en karta.
+
+## Grundidé
+
+En deterministisk bokföringskärna som AI-agenter bara når genom typade verktyg.
+Agenten producerar förslag med underlag och regelhänvisning. Kärnan validerar dem
+mot svensk lag och dubbel bokföring. Oåterkalleliga steg passerar en
+godkännandegrind.
+
+## Lagren
+
+Bara agentlagret använder en LLM. Allt under det är vanlig, testbar kod.
+
+| Lager | Ansvar | Sökväg (planerad) |
+|---|---|---|
+| Gränssnitt | Claude via MCP-verktyg | `src/my_accountant/mcp/` |
+| API | FastAPI, idempotensnycklar | `src/my_accountant/api/` |
+| Agentgrafer | LangGraph, checkpoints i Postgres, mänskliga avbrott | `src/my_accountant/agents/` |
+| Kärna | verifikationer, konton, perioder, moms, regler. Ren Python utan I/O | `src/my_accountant/ledger/`, `src/my_accountant/rules/` |
+| Data | Postgres med RLS, append-only journal, outbox | `src/my_accountant/db/`, `migrations/` |
+| Integration | Fortnox-adapter bakom ett antikorruptionslager | `src/my_accountant/fortnox/` |
+
+Flöde: du pratar med Claude, som anropar MCP-verktyg. Verktygen går via API:t till
+agentgraferna (arbete) eller direkt till kärnan (frågor). Bara kärnan skriver till
+journalen, och bara godkända verifikationer går vidare till Fortnox.
+
+## Principer för agentgraferna
+
+- En router överst. Rena frågor går direkt till API:t utan graf.
+- LLM-steg varvas med deterministiska kontroller. Varje loop har ett maxantal varv.
+- Kärnan underkänner med strukturerade fel ("obalans 12,50 kr"), och agenten försöker igen.
+- Karantän för underlag: extraktion i en LLM utan verktyg som bara returnerar
+  schemavaliderad data, så att text på en faktura aldrig styr agenten.
+- Verktygen tar inget tenant-id. Sessionen bestämmer tenant.
+- Checkpoint efter varje nod, så att en graf kan vänta i dagar på godkännande.
+- Inlärning genom förslag: mönster blir ändringar i företagsprofilen som Emil godkänner.
+- Varje förslag bär källdokument, regelhänvisning, liknande verifikationer och konfidens.
+
+## Grafkatalog
+
+| Graf | Startar när | Oåterkalleligt steg |
+|---|---|---|
+| Underlag till verifikation | nytt underlag i inkorgen | bokföring i Fortnox |
+| Bankavstämning | nya bankrader | bokföring av matchningar |
+| Momsrapport | momsperiodens slut | inget; deklarationen lämnas hos Skatteverket |
+| Periodbokslut | månadens eller kvartalets slut | låsning av perioden |
+| Årsbokslut | räkenskapsårets slut | låsning av året |
+
+## Multi-tenant
+
+En tenant är ett bokföringsskyldigt subjekt (ett AB eller en enskild firma).
+Varje tenant har räkenskapsår, och varje räkenskapsår har egen bokföringsmetod,
+momsperiod och regelpaketsversion. En användare kan ha roller i flera tenants.
+Företagsprofiler är körtidsdata i databasen, aldrig filer i repot.
+
+## Modeller i appen
+
+Claude Opus 5.5 för planering och svåra bedömningar, Claude Sonnet 5.5 eller
+Haiku 5.5 för extraktion och klassning i volym. Modellvalet ligger i
+konfiguration, så att evals avgör.

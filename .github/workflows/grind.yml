@@ -1,0 +1,30 @@
+# Samma grind som Stop-hooken kör lokalt. Rött = ingen merge.
+name: grind
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  grind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Installera uv
+        run: pipx install uv
+      - name: Installera beroenden
+        run: uv sync --locked
+      - name: make gate
+        env:
+          BYGG_BAS: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: make gate
+      - name: Visa hela grindloggen vid fel
+        if: failure()
+        run: cat .bygg/grind.log || true

@@ -1,0 +1,61 @@
+# my_accountant
+
+Agentisk bokföringsapp för svenska bolag (AB och enskild firma). LLM:en föreslår,
+den deterministiska kärnan avgör. Fortnox är den legala huvudboken.
+
+Den här filen är ett index. Läs bara de filer som din uppgift behöver.
+
+## Språk
+
+- Kontext, specar, ADR:er, regelverk och commit-meddelanden: svenska.
+- Kod, identifierare, docstrings och kodkommentarer: engelska.
+- Domäntermer översätts enligt [docs/ordlista.md](docs/ordlista.md). Hitta inte på egna.
+
+## Var finns vad
+
+| Behöver du | Läs |
+|---|---|
+| Hur systemet hänger ihop | [docs/arkitektur.md](docs/arkitektur.md) |
+| Hur appen byggs (/bygg, grindar) | [docs/byggloopen.md](docs/byggloopen.md) |
+| Hur kvalitet verifieras | [docs/verifiering.md](docs/verifiering.md) |
+| Giltiga arkitekturbeslut | [docs/adr/README.md](docs/adr/README.md) |
+| Lagregler med paragrafhänvisning | [regelverk/README.md](regelverk/README.md) |
+| Byggnoder: mål, beroenden, acceptans | [specs/README.md](specs/README.md) |
+| Svenska termer och deras namn i koden | [docs/ordlista.md](docs/ordlista.md) |
+
+## Regler som alltid gäller
+
+1. **Står det inte i en fil finns det inte.** Chatthistorik och tidigare körningar
+   räknas inte. Bestående lärdomar skrivs i en spec eller en ny ADR i samma PR.
+2. **Specen först, sedan testerna, sedan koden.** Bara noder med status
+   `klar för bygg` byggs. Vaga önskemål blir först ett utkast (`/bygg ny`).
+3. **Kärnan är domaren.** Ingen LLM räknar moms, saldon eller balans. Det gör kod.
+4. **Pengar är heltal i öre** (eller `Decimal`), aldrig `float`.
+5. **Journalen är append-only.** Rättelse sker med en ny verifikation (BFL 5 kap. 5 §).
+6. **Tenant kommer från sessionen**, aldrig från en parameter som en LLM fyller i.
+7. **Oåterkalleliga steg** (bokföring i Fortnox, låsning av period) ligger sist i
+   varje flöde, bakom ett aktivt godkännande.
+8. **Ändra bara det din nod äger.** Filerna står under `äger` i nodens spec.
+9. **Grinden avgör.** `make gate` ska vara grön innan du är klar.
+
+## Kommandon
+
+```
+make gate                         # alla grindar, kort utskrift, logg i .bygg/grind.log
+python3 tools/bygg.py status      # byggrafen, pågående körningar, kostnad per nod
+python3 tools/bygg.py kontrollera # validera specgrafen
+uv run pytest -q                  # bara testerna
+```
+
+## Skills
+
+- `/bygg` bygger nästa redo nod, `/bygg <nod>` en viss nod, `/bygg --parallel N`
+  kör N oberoende noder i egna worktrees, `/bygg status` visar grafen per status.
+- `/bygg ny <beskrivning>` skriver ett utkast med frågor. `/bygg ny --idé` + en lista
+  lägger till en idé per rad utan att starta något. `/bygg förfina <nod>|alla`.
+- `/stada` letar efter motsägelser mellan kontextfiler och föreslår rättelser.
+
+## Storleksbudget
+
+Den här filen högst 100 rader, övriga kontextfiler högst 200. Grinden fäller filer
+som växer över gränsen: dela upp dem i stället.

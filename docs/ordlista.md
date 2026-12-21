@@ -1,0 +1,48 @@
+# Ordlista: svenska termer och namn i koden
+
+Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
+översättningen. Saknas en term: lägg till den här i samma PR som koden.
+
+| Svenska | I koden | Anmärkning |
+|---|---|---|
+| verifikation | `Voucher` | Fortnox API kallar dem vouchers |
+| verifikationsrad, kontering | `VoucherRow`, `posting` | en rad med konto, debet eller kredit |
+| verifikationsserie | `VoucherSeries` | |
+| huvudbok | `ledger` | modulen `my_accountant.ledger` |
+| journal | `journal` | append-only, i registreringsordning |
+| konto, kontoplan | `Account`, `ChartOfAccounts` | BAS |
+| debet, kredit | `debit`, `credit` | |
+| belopp | `Money` | heltal i öre |
+| öre | `ore` | `Money.ore: int` |
+| räkenskapsår | `FinancialYear` | |
+| period | `Period` | månad eller kvartal |
+| låst period | `locked` | |
+| rättelse, rättelseverifikation | `correction`, `CorrectionVoucher` | pekar på originalet |
+| underlag | `SourceDocument` | faktura, kvitto, bankrad |
+| affärshändelse | `BusinessEvent` | |
+| bokföringsdag | `booking_date` | |
+| transaktionsdag | `event_date` | dagen då affärshändelsen inträffade |
+| bokföringsmetod | `AccountingMethod` | `CASH` (kontant), `ACCRUAL` (fakturering) |
+| kontantmetoden | `AccountingMethod.CASH` | |
+| faktureringsmetoden | `AccountingMethod.ACCRUAL` | |
+| moms | `vat` | |
+| momsperiod | `VatPeriod` | |
+| momskod | `VatCode` | |
+| omvänd skattskyldighet | `reverse_charge` | |
+| bolagsform | `CompanyForm` | `AB`, `EF` (enskild firma) |
+| aktiebolag | `CompanyForm.AB` | |
+| enskild firma | `CompanyForm.EF` | |
+| årsredovisning | `annual_report` | AB, K2 eller K3 |
+| årsbokslut, förenklat årsbokslut | `year_end_closing`, `simplified_year_end_closing` | EF |
+| bokslut | `closing` | |
+| uppbokning | `accrual_entry` | vid kontantmetodens årsslut |
+| företagsprofil | `CompanyProfile` | per tenant, i databasen |
+| regelpaket | `RulePackage` | versionerad regeldata |
+| regelparameter | `rule_parameter` | t.ex. antal dagar för senareläggning |
+| förslag | `Proposal` | allt en agent vill göra är ett förslag |
+| godkännande | `approval` | |
+| avstämning | `reconciliation` | |
+| bankavstämning | `bank_reconciliation` | |
+| organisationsnummer | `org_number` | valideras med python-stdnum |
+| personnummer | `personal_number` | |
+| tenant | `tenant` | ett bokföringsskyldigt subjekt |

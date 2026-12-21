@@ -1,0 +1,38 @@
+# Arkitekturbeslut (ADR)
+
+Ett beslut per fil, numrerat i ordning. Läs bara beslut med status `accepterad`
+eller `föreslagen`; ett `ersatt` beslut gäller inte längre.
+
+## Regler
+
+- En ADR redigeras aldrig i efterhand (utom status-raden när den ersätts).
+- Ett ändrat beslut blir en ny ADR som anger `Ersätter: NNNN`. Den gamla får
+  status `ersatt av NNNN`.
+- En byggare får lägga till en ADR i sin nod-PR när den upptäcker något bestående,
+  till exempel hur Fortnox avrundar moms.
+- Högst cirka 200 rader. Ett beslut som behöver mer är flera beslut.
+
+## Mall
+
+```
+# NNNN: Rubrik i nuläge
+
+Status: föreslagen | accepterad | ersatt av NNNN
+Ersätter: NNNN (om någon)
+
+## Sammanhang
+## Beslut
+## Konsekvenser
+```
+
+## Index
+
+| Nr | Beslut | Status |
+|---|---|---|
+| [0001](0001-fortnox-legal-huvudbok.md) | Fortnox är legal huvudbok, vår databas en skuggliggare | föreslagen |
+| [0002](0002-python-fastapi-mcp-langgraph.md) | En Python-kodbas: FastAPI, MCP-server, LangGraph | accepterad |
+| [0003](0003-postgres-rls-per-tenant.md) | Postgres med RLS per tenant, append-only journal | accepterad |
+| [0004](0004-regelverk-som-versionerad-data.md) | Regelverk som versionerad data i svenska kontextfiler | accepterad |
+| [0005](0005-verifiering-i-lager.md) | Verifiering i lager med oberoende orakel | accepterad |
+| [0006](0006-byggloopen.md) | Byggloopen: specheadrar som graf, git som sanning | accepterad |
+| [0007](0007-minne-per-tenant.md) | Minne per tenant i vår data, inte i LangGraphs store | föreslagen |
