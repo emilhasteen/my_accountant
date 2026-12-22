@@ -50,6 +50,11 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 | regelparameter | `rule_parameter` | t.ex. antal dagar för senareläggning |
 | förslag | `Proposal` | allt en agent vill göra är ett förslag |
 | godkännande | `approval` | |
+| blankett | `Form` | t.ex. INK2; delarna INK2R och INK2S hör till samma |
+| fält (på en blankett), punkt | `FormField` | |
+| fältnyckel | `FieldKey` | blankett och fält, t.ex. `ink2 1.1` |
+| ifylld blankett | `FilledForm` | |
+| beskattningsperiod | `TaxPeriod` | t.ex. `2025P4`, efter när beskattningsåret går ut |
 | ärende | `Case` | något utestående att reda ut, i ärendebanken |
 | inklistrad text (till ärendebanken) | `CaseIntake` | sparas ordagrant |
 | avstämning | `reconciliation` | |
