@@ -12,9 +12,9 @@ appens egna agenter bokför. De två hålls isär. Beslutet finns i
 | `/bygg` | `.claude/skills/bygg/SKILL.md` | väljer nod, startar byggare, kör grindar, öppnar PR |
 | `/bygg ny`, `förfina` | `.claude/skills/bygg/forfina.md` | gör en idé till en byggbar nod tillsammans med Emil |
 | `/stada` | `.claude/skills/stada/` | hittar motsägelser mellan kontextfiler |
-| `byggare` | `.claude/agents/byggare.md` | bygger en nod i en egen worktree (Sonnet 5.5) |
-| `granskare` | `.claude/agents/granskare.md` | ser bara diff och spec (Opus 5.5) |
-| `grindtolk` | `.claude/agents/grindtolk.md` | sammanfattar röda grindar kort (Haiku 5.5) |
+| `byggare` | `.claude/agents/byggare.md` | bygger en nod i en egen worktree (Sonnet) |
+| `granskare` | `.claude/agents/granskare.md` | ser bara diff och spec (Opus) |
+| `grindtolk` | `.claude/agents/grindtolk.md` | sammanfattar röda grindar kort (Haiku) |
 | Hooks | `.claude/settings.json` | PreToolUse låser filer, Stop/SubagentStop kör grinden |
 | Verktyg | `tools/bygg.py` | graf, reservation, grind, körningstillstånd |
 | CI | `.github/workflows/grind.yml` | samma `make gate`; avstängd tills vidare, körs bara manuellt |
@@ -53,7 +53,7 @@ alltså inte flytta målstolparna. CI:s `diffvakt` kontrollerar samma sak på gr
 
 Ett varv är ett försök att bli klar. En röd grind när byggaren vill sluta, eller
 en underkänd granskning, kostar ett varv. Efter **3 varv** går noden till fas
-`fast`, loopen stannar och frågar Emil. Tredje försöket körs på Opus 5.5.
+`fast`, loopen stannar och frågar Emil. Tredje försöket körs på Opus.
 En agent som misslyckats tre gånger har oftast fel förutsättningar i specen.
 
 ## Från vag idé till byggbar nod
@@ -106,6 +106,6 @@ avbruten körning och för `/bygg status`. Den kan raderas utan att något går 
 - Små noder: en diff på några hundra rader.
 - Stabilt prefix: inga datum eller körnings-id i `CLAUDE.md`.
 - Modell per subagent i frontmatter: Haiku för grindtolk, Sonnet för byggare,
-  Opus för granskning, planering och tredje varvet.
+  Opus för granskning, planering och tredje varvet. Skriv alias (`opus`), inte version.
 - `/bygg status` visar de dyraste noderna. En nod som kostar mycket mer än snittet
   är en kandidat att dela upp.
