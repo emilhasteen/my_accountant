@@ -393,6 +393,11 @@ def test_a_fetched_voucher_is_booked_within_its_financial_year() -> None:
         snapshot(replace(fetched("A12"), booking_date=date(2025, 12, 31)))
 
 
+def test_a_fetched_voucher_belongs_to_a_fetched_year() -> None:
+    with pytest.raises(ValueError):
+        snapshot(fetched("A12"), years=(Y2025,))
+
+
 def test_a_year_that_was_shortened_in_fortnox_can_still_be_fetched(ctx: Ctx) -> None:
     late = replace(fetched("A12"), booking_date=date(2026, 11, 1))
     ctx.fetch(late)
