@@ -18,7 +18,7 @@ modelcontextprotocol.io/specification/2026-07-28/basic/authorization.
   och kontrollerar tokens (JWT) och har inga egna lösenord eller API-nycklar.
 - Koden är inte knuten till en leverantör. Utfärdare och nyckeladress är konfiguration.
 - Varje bolag har en egen adress och en egen anslutning i Claude. En token gäller ett
-  bolag. Det finns inget "aktivt bolag" som två chattar kan dela och blanda ihop.
+  bolag. Emil arbetar med ett bolag per chatt. Det finns inget "aktivt bolag" som två chattar kan dela och blanda ihop.
 - Roller ligger i vår databas, inte hos leverantören.
 - Leverantören ska ha CIMD, PKCE, tokens med mottagare per adress och lagring i EU.
   Förstahandsval: Auth0 med en tenant i EU.

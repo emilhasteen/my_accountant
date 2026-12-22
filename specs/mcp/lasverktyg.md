@@ -29,6 +29,9 @@ ett konto, balans- och resultaträkning, sök verifikationer.
 
 - Servern svarar på `/bolag/{tenant_id}/mcp`, en anslutning i Claude per bolag
   (ADR 0012), och använder inloggning, roller och idempotens ur `api/grund`.
+- En chatt gäller ett bolag. Emil väljer bolagets anslutning i chatten och öppnar en ny
+  chatt för ett annat bolag. Är flera bolags anslutningar på i samma chatt frågar Claude
+  vilket som gäller innan något verktyg används. Det står i serverns instruktioner.
 - Varje svar anger bolagets namn, så att fel bolag syns direkt.
 
 ## Öppna frågor
