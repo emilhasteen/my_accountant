@@ -549,7 +549,7 @@ def test_a_failed_link_leaves_nothing_even_if_the_error_is_handled(ctx: Ctx) -> 
     assert len(ctx.use(lambda bank: bank.history(1))) == 1
 
 
-@pytest.mark.parametrize("name", ["number", "source_spans", "related", "färg"])
+@pytest.mark.parametrize("name", ["intake_id", "source_spans", "related", "färg"])
 def test_only_metadata_can_be_updated(ctx: Ctx, name: str) -> None:
     ctx.split(draft_of(DEBT))
     changes: dict[str, Any] = {name: 7}
