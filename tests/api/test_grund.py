@@ -20,13 +20,13 @@ from conftest import Database
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import Depends
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response
 from hypothesis import HealthCheck, settings
 from hypothesis import given as for_all
 from hypothesis import strategies as st
-from pydantic import BaseModel
+from jwt.algorithms import RSAAlgorithm
+from pydantic import BaseModel, Field
 from pytest_bdd import given, parsers, scenarios, then, when
-from schemathesis.checks import not_a_server_error
 from sqlalchemy import Connection, text
 
 from my_accountant.api import members
@@ -50,7 +50,7 @@ class LoginService:
     def __init__(self) -> None:
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(self.key.public_key()))
+        jwk = json.loads(RSAAlgorithm.to_jwk(self.key.public_key()))
         keys = json.dumps({"keys": [{**jwk, "kid": "k", "use": "sig", "alg": "RS256"}]}).encode()
 
         class Handler(BaseHTTPRequestHandler):
@@ -79,7 +79,7 @@ class LoginService:
 
 
 class Note(BaseModel):
-    text: str
+    text: str = Field(pattern=r"\S")
 
 
 @dataclass
@@ -91,13 +91,17 @@ class Gate:
     slow: bool = False
 
 
+InTransaction = Annotated[Connection, Depends(tenant_connection)]
+
+
 def probe_router(gate: Gate) -> Any:
     """Endpoints as another node would write them."""
     router = tenant_router("/api/prov")
-    conn_of = Annotated[Connection, Depends(tenant_connection)]
 
     @router.post("", status_code=201)
-    def _(note: Note, conn: conn_of, member: Annotated[Member, Depends(current_member)]) -> Any:
+    def _(
+        note: Note, conn: InTransaction, member: Annotated[Member, Depends(current_member)]
+    ) -> Any:
         intake = CaseBank(conn).add_intake(note.text, member.subject)
         if gate.slow:
             threading.Event().wait(0.2)
@@ -108,7 +112,7 @@ def probe_router(gate: Gate) -> Any:
         return {"id": str(intake.id)}
 
     @router.post("/dela")
-    def _(conn: conn_of) -> None:
+    def _(conn: InTransaction) -> None:
         bank = CaseBank(conn)
         bank.split(bank.add_intake("Hej", "Emil"), [CaseDraft(" ", (Span(0, 3),))] * 2, "Emil")
 
@@ -116,9 +120,8 @@ def probe_router(gate: Gate) -> Any:
     def _() -> None:
         dict[str, str]()["hemlig detalj"]
 
-    @router.api_route("/annat", methods=["PUT", "PATCH", "DELETE"])
-    def _() -> dict[str, str]:
-        return {}
+    for method in ("PUT", "PATCH", "DELETE"):
+        router.add_api_route("/annat", lambda: {}, methods=[method])
 
     return router
 
@@ -271,7 +274,7 @@ BAD_TOKENS: dict[str, Callable[[Ctx], str]] = {
     ),
     "saknar signatur": lambda ctx: jwt.encode(
         jwt.decode(ctx.login.token(ctx.a), options={"verify_signature": False}),
-        None,
+        "",
         "none",
         {"kid": "k"},
     ),
@@ -308,7 +311,8 @@ def _(ctx: Ctx) -> None:
 def _(ctx: Ctx) -> None:
     ctx.gate.slow = True
     with ThreadPoolExecutor() as pool:
-        list(pool.map(lambda _: ctx.write("k-1"), range(2)))
+        for copy in [pool.submit(ctx.write, "k-1") for _ in range(2)]:
+            copy.result()
 
 
 @when('Emil skickar ett annat innehåll med nyckeln "k-1"')
@@ -408,8 +412,9 @@ def test_each_key_is_carried_out_once_however_often_it_is_sent(
     ctx = Ctx(db, login, *api, db.new_tenant(), db.new_tenant())
     ctx.role(ctx.a, EMIL, Role.MANAGER)
     with ThreadPoolExecutor(12) as pool:
-        answers = list(pool.map(lambda key: (key, ctx.write(key, key).text), keys))
-    assert ctx.saved() == len(set(keys)) == len(set(answers))
+        copies = [(key, pool.submit(ctx.write, key, key)) for key in keys]
+    answers = {(key, copy.result().text) for key, copy in copies}
+    assert ctx.saved() == len(set(keys)) == len(answers)
     assert {r.status_code for r in ctx.responses} == {201}
 
 
@@ -417,13 +422,16 @@ def test_many_copies_of_a_request_do_not_block_the_api(ctx: Ctx) -> None:
     """More copies than there are database connections and threads."""
     ctx.gate.slow = True
     with ThreadPoolExecutor(60) as pool:
-        answers = list(pool.map(lambda _: ctx.write("k-1"), range(60)))
+        answers = [copy.result() for copy in [pool.submit(ctx.write, "k-1") for _ in range(60)]]
     assert {answer.status_code for answer in answers} == {201}
     assert ctx.saved() == 1
 
 
+_ANY_HEALTH: Any = list(HealthCheck)
+
+
 def test_no_request_ends_in_a_server_error(ctx: Ctx) -> None:
-    schema = schemathesis.openapi.from_asgi("/openapi.json", ctx.client.app)
+    schema: Any = schemathesis.openapi.from_asgi("/openapi.json", ctx.client.app)
     token = ctx.login.token(ctx.a)
     tried: set[str] = set()
 
@@ -432,13 +440,13 @@ def test_no_request_ends_in_a_server_error(ctx: Ctx) -> None:
         if operation.path.endswith("/bugg"):
             continue
 
-        @settings(max_examples=25, deadline=None, suppress_health_check=list(HealthCheck))
+        @settings(max_examples=25, deadline=None, suppress_health_check=_ANY_HEALTH)
         @for_all(case=operation.as_strategy())
         def attempt(case: Any) -> None:
             if "tenant_id" in case.path_parameters:
                 case.path_parameters["tenant_id"] = str(ctx.a)
             headers = {"Authorization": f"Bearer {token}"}
-            case.call_and_validate(headers=headers, checks=[not_a_server_error])
+            assert case.call(headers=headers).status_code < 500
 
         attempt()
         tried.add(f"{operation.method.upper()} {operation.path}")
@@ -470,7 +478,7 @@ def test_a_token_without_a_required_claim_is_refused(ctx: Ctx, claim: str) -> No
 
 @pytest.mark.parametrize("token", ["", "x", "a.b.c", "å.ä.ö", "Bearer"])
 def test_garbage_is_not_a_token(ctx: Ctx, token: str) -> None:
-    headers = {"Authorization": f"Bearer {token}".encode()}
+    headers = {b"Authorization": f"Bearer {token}".encode()}
     response = ctx.client.get(f"/bolag/{ctx.a}/api/mig", headers=headers)
     assert response.status_code == 401
 
