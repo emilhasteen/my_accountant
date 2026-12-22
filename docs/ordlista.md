@@ -47,6 +47,11 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 | regelparameter | `rule_parameter` | t.ex. antal dagar för senareläggning |
 | förslag | `Proposal` | allt en agent vill göra är ett förslag |
 | godkännande | `approval` | |
+| bokföringsmall, mall | `PostingTemplate` | hur ett visst slags underlag konteras hos en tenant |
+| instruktion (på ett underlag) | `PostingInstruction` | Emils text, sparas ordagrant |
+| andel | `Share` | hundradels procent som heltal |
+| eget uttag | `owner_withdrawal` | privat del i enskild firma |
+| motkonto | `contra_account` | t.ex. leverantörsskuld eller bank |
 | ärende | `Case` | något utestående att reda ut, i ärendebanken |
 | inklistrad text (till ärendebanken) | `CaseIntake` | sparas ordagrant |
 | avstämning | `reconciliation` | |
