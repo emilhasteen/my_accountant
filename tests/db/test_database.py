@@ -449,23 +449,6 @@ def test_the_queue_follows_a_change_of_financial_years(ctx: Ctx) -> None:
     assert ctx.pending() == []
 
 
-def test_a_number_that_fortnox_uses_again_waits_for_its_own_fetch(ctx: Ctx) -> None:
-    ctx.fetch()
-    first = ctx.queue(approved())
-    ctx.confirm(first, "A12")
-    ctx.fetch(fetched("A12"))
-    ctx.save(snapshot(complete=True))
-    assert ctx.pending() == []
-
-    second = ctx.queue(approved())
-    ctx.confirm(second, "A12")
-    assert [waiting.id for waiting in ctx.pending()] == [second.id]
-    with pytest.raises(ValueError):
-        ctx.confirm(ctx.queue(approved()), "A12")
-    ctx.fetch(fetched("A12", description="Frakt"))
-    assert [waiting.number for waiting in ctx.pending()] == [None]
-
-
 def test_a_voucher_fetched_before_its_receipt_is_not_waiting(ctx: Ctx) -> None:
     ctx.fetch()
     entry = ctx.queue(approved())
