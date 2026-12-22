@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -331,6 +332,21 @@ def test_the_same_amount_can_be_written_in_many_ways(ctx: Ctx, written: str) -> 
     assert not_in_source(ctx, source, amounts=(Money(50000), Money(1250001))) == 2
 
 
+@pytest.mark.parametrize(
+    "source",
+    ["2025-01-12 500,00 Hotell", "12/1 500,00 Hotell", "A12 500 kr", "2440,500", "7 000-500 kr"],
+)
+def test_a_date_or_voucher_number_is_not_part_of_the_amount(ctx: Ctx, source: str) -> None:
+    assert not_in_source(ctx, source, amounts=(Money(50000),)) == 0
+    assert not_in_source(ctx, source, amounts=(Money(1250000), Money(150000))) == 2
+
+
+def test_accounts_can_be_listed_without_blanks(ctx: Ctx) -> None:
+    accounts = (AccountNumber(2440), AccountNumber(2641))
+    assert not_in_source(ctx, "Konton: 2440,2641", accounts=accounts) == 0
+    assert not_in_source(ctx, "Belopp: 2440,50 och 2641.00", accounts=accounts) == 2
+
+
 def test_accounts_and_voucher_numbers_must_be_in_the_source(ctx: Ctx) -> None:
     source = "A12 och l 5 ligger på 2440, inte 24401. Summa 1 930 kr."
     refs = tuple(VoucherNumber.parse(number) for number in ("A12", "L5"))
@@ -519,6 +535,27 @@ def test_a_case_cannot_be_linked_to_itself_or_to_nothing(ctx: Ctx) -> None:
     with pytest.raises(LookupError):
         ctx.use(lambda bank: bank.link(1, 2, "Emil"))
     assert ctx.case().related == ()
+
+
+def test_a_failed_link_leaves_nothing_even_if_the_error_is_handled(ctx: Ctx) -> None:
+    ctx.split(draft_of(DEBT))
+
+    def link_and_go_on(bank: CaseBank) -> None:
+        with pytest.raises(LookupError):
+            bank.link(1, 99, "Emil")
+
+    ctx.use(link_and_go_on)
+    assert ctx.case().related == ()
+    assert len(ctx.use(lambda bank: bank.history(1))) == 1
+
+
+@pytest.mark.parametrize("name", ["number", "source_spans", "related", "färg"])
+def test_only_metadata_can_be_updated(ctx: Ctx, name: str) -> None:
+    ctx.split(draft_of(DEBT))
+    changes: dict[str, Any] = {name: 7}
+    with pytest.raises(ValueError):
+        ctx.use(lambda bank: bank.update(1, "Emil", **changes))
+    assert ctx.case().number == 1
 
 
 def test_linking_twice_changes_nothing(ctx: Ctx) -> None:
