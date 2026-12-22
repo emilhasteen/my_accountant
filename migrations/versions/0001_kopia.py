@@ -18,8 +18,6 @@ READ = "SELECT"
 ADD = "SELECT, INSERT"
 CHANGE = "SELECT, INSERT, UPDATE"
 
-VOUCHER_NUMBER = ("tenant_id", "year_start", "series", "number")
-
 
 def upgrade() -> None:
     for role in ("app", "sync"):
@@ -74,8 +72,10 @@ def upgrade() -> None:
         sa.Column("fetched_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("removed", sa.Boolean, nullable=False),
         sa.PrimaryKeyConstraint("tenant_id", "id"),
-        sa.UniqueConstraint(*VOUCHER_NUMBER, "version"),
-        _year_key(),
+        sa.UniqueConstraint("tenant_id", "year_start", "series", "number", "version"),
+        sa.ForeignKeyConstraint(
+            ["tenant_id", "year_start"], ["financial_years.tenant_id", "financial_years.start_date"]
+        ),
         app=READ,
         sync=ADD,
     )
@@ -96,7 +96,6 @@ def upgrade() -> None:
         sa.Column("position", sa.BigInteger, sa.Identity(always=True), nullable=False),
         sa.Column("queued_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("approved_by", sa.Text, nullable=False),
-        sa.Column("year_start", sa.Date, nullable=False),
         sa.Column("event_date", sa.Date, nullable=False),
         sa.Column("booking_date", sa.Date, nullable=False),
         sa.Column("description", sa.Text, nullable=False),
@@ -108,8 +107,6 @@ def upgrade() -> None:
         sa.Column("corrected_by", sa.Text),
         sa.Column("corrected_on", sa.Date),
         sa.PrimaryKeyConstraint("tenant_id", "id"),
-        sa.UniqueConstraint("tenant_id", "id", "year_start"),
-        _year_key(),
         app=ADD,
         sync=READ,
     )
@@ -117,24 +114,13 @@ def upgrade() -> None:
     tenant_table(
         "outbox_receipts",
         sa.Column("outbox_id", sa.Uuid, nullable=False),
-        sa.Column("year_start", sa.Date, nullable=False),
         sa.Column("series", sa.Text, nullable=False),
         sa.Column("number", sa.Integer, nullable=False),
         sa.Column("confirmed_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("tenant_id", "outbox_id"),
-        sa.UniqueConstraint(*VOUCHER_NUMBER),
-        sa.ForeignKeyConstraint(
-            ["tenant_id", "outbox_id", "year_start"],
-            ["outbox.tenant_id", "outbox.id", "outbox.year_start"],
-        ),
+        sa.ForeignKeyConstraint(["tenant_id", "outbox_id"], ["outbox.tenant_id", "outbox.id"]),
         app=ADD,
         sync=READ,
-    )
-
-
-def _year_key() -> sa.ForeignKeyConstraint:
-    return sa.ForeignKeyConstraint(
-        ["tenant_id", "year_start"], ["financial_years.tenant_id", "financial_years.start_date"]
     )
 
 

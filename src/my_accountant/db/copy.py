@@ -71,6 +71,10 @@ class LedgerCopy:
     def save(self, snapshot: Snapshot) -> None:
         """Make the copy say what Fortnox says. Unchanged vouchers are left alone."""
         self._save_state(snapshot)
+        starts = {year.start for year in snapshot.financial_years}
+        for year in self.financial_years():
+            if year.start not in starts:
+                self._add_versions(self.vouchers(year), snapshot.fetched_at, removed=True)
         self._conn.execute(text("UPDATE financial_years SET in_fortnox = false"))
         for year in snapshot.financial_years:
             self._save_year(year)

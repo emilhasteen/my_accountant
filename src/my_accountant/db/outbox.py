@@ -59,49 +59,60 @@ class Outbox:
         error = _period_error(voucher, years, copy.locked_through())
         if error is not None:
             raise NotBookable(error)
-        [year] = [y for y in years if y.start <= voucher.booking_date <= y.end]
         entry = OutboxEntry(uuid4(), voucher, approved_by, datetime.now(UTC))
-        self._insert(entry, year)
+        self._insert(entry)
         return entry
 
     def confirm(self, entry_id: UUID, number: VoucherNumber) -> None:
         """Record the number Fortnox gave a queued voucher. This can only be done once."""
-        query = text(
-            "INSERT INTO outbox_receipts (outbox_id, year_start, series, number, confirmed_at)"
-            " SELECT id, year_start, :series, :number, now() FROM outbox WHERE id = :id"
-        )
         params = {"id": entry_id, "series": number.series, "number": number.number}
+        taken = text(
+            "SELECT 1 FROM outbox o JOIN financial_years y"
+            " ON y.in_fortnox AND o.booking_date BETWEEN y.start_date AND y.end_date"
+            " JOIN outbox other ON other.booking_date BETWEEN y.start_date AND y.end_date"
+            " JOIN outbox_receipts r ON r.outbox_id = other.id"
+            " WHERE o.id = :id AND r.series = :series AND r.number = :number"
+        )
+        if self._conn.execute(taken, params).first():
+            raise ValueError(f"{number} tillhör redan en verifikation i kön samma räkenskapsår")
+        receipt = text(
+            "INSERT INTO outbox_receipts (outbox_id, series, number, confirmed_at)"
+            " SELECT id, :series, :number, now() FROM outbox WHERE id = :id"
+        )
         try:
             with self._conn.begin_nested():
-                added = self._conn.execute(query, params).rowcount
+                added = self._conn.execute(receipt, params).rowcount
         except IntegrityError as err:
-            raise ValueError(
-                f"{entry_id} har redan ett nummer, eller så är {number} taget"
-            ) from err
+            raise ValueError(f"{entry_id} har redan ett nummer") from err
         if not added:
             raise ValueError(f"{entry_id} finns inte i kön")
 
     def pending(self) -> Sequence[OutboxEntry]:
-        """What is queued and has not yet been fetched back from Fortnox, oldest first."""
+        """What is queued and has not yet been fetched back from Fortnox, oldest first.
+
+        The financial year is looked up from the booking date every time, since the
+        years can change in Fortnox while a voucher is on its way.
+        """
         query = text(
             "SELECT o.*, r.series, r.number FROM outbox o"
             " LEFT JOIN outbox_receipts r ON r.outbox_id = o.id"
-            " WHERE NOT EXISTS (SELECT FROM vouchers v WHERE v.year_start = r.year_start"
-            " AND v.series = r.series AND v.number = r.number)"
+            " WHERE NOT EXISTS (SELECT FROM vouchers v JOIN financial_years y"
+            " ON y.start_date = v.year_start"
+            " WHERE NOT v.removed AND v.series = r.series AND v.number = r.number"
+            " AND o.booking_date BETWEEN y.start_date AND y.end_date)"
             " ORDER BY o.position"
         )
         found = query_all(self._conn, query)
         rows = load_rows(self._conn, "outbox_rows", [row["id"] for row in found])
         return tuple(_entry(row, rows[row["id"]]) for row in found)
 
-    def _insert(self, entry: OutboxEntry, year: FinancialYear) -> None:
+    def _insert(self, entry: OutboxEntry) -> None:
         voucher = entry.voucher
         correction = voucher if isinstance(voucher, CorrectionVoucher) else None
         values: dict[str, Any] = {
             "id": entry.id,
             "queued_at": entry.queued_at,
             "approved_by": entry.approved_by,
-            "year_start": year.start,
             "event_date": voucher.event_date,
             "booking_date": voucher.booking_date,
             "description": voucher.description,
