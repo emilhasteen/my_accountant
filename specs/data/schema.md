@@ -16,7 +16,8 @@ ensam: true
 ## Mål
 
 Tabeller för tenants, räkenskapsår, verifikationer, rader, underlag, förslag,
-godkännanden och outbox, med `tenant_id` och RLS-policy på varje tabell.
+godkännanden, outbox och ärenden (`minne/arenden`), med `tenant_id` och RLS-policy
+på varje tabell.
 Verifikationstabellen är append-only för applikationens roll.
 
 ## Checklista

@@ -1,0 +1,28 @@
+# language: sv
+# Utkast. Kompletteras när de öppna frågorna är besvarade.
+Egenskap: Emil lägger in, hittar och arbetar vidare med ärenden via Claude
+
+  Scenario: Texten finns kvar när uppdelningen underkänns
+    Givet en inklistrad text i en session för tenant A
+    När uppdelningen underkänns
+    Så finns texten kvar och kan delas upp igen
+
+  Scenario: En vag fråga ger ärendet med dess källa
+    Givet ett ärende med källstycket "Kvittot för hotellet i Malmö saknas."
+    När verktyget för sökning anropas med "hotellet"
+    Så innehåller svaret ärendets nummer, status och källstycke
+
+  Scenario: Arbetet fortsätter i en ny session
+    Givet att ärende 7 fick anteckningen "Frågat hotellet om en kopia" i en tidigare session
+    När ärende 7 visas i en ny session för samma bolag
+    Så syns anteckningen med tidpunkt och vem som skrev den
+
+  Scenario: Utan sökord listas det som inte är klart
+    Givet ett öppet, ett väntande och ett stängt ärende
+    När verktyget för sökning anropas utan fråga
+    Så visas det öppna och det väntande ärendet
+
+  Scenario: Ärendeverktygen tar inget tenant-id
+    Givet listan över MCP-verktyg
+    När parametrarna granskas
+    Så har inget verktyg en parameter för tenant

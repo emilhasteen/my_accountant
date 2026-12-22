@@ -41,6 +41,8 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 | regelparameter | `rule_parameter` | t.ex. antal dagar för senareläggning |
 | förslag | `Proposal` | allt en agent vill göra är ett förslag |
 | godkännande | `approval` | |
+| ärende | `Case` | något utestående att reda ut, i ärendebanken |
+| inklistrad text (till ärendebanken) | `CaseIntake` | sparas ordagrant |
 | avstämning | `reconciliation` | |
 | bankavstämning | `bank_reconciliation` | |
 | organisationsnummer | `org_number` | valideras med python-stdnum |
