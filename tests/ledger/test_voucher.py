@@ -132,6 +132,11 @@ def _(ctx: Ctx) -> None:
     ctx.draft = replace(BALANCED, source_document_ids=())
 
 
+@given("ett balanserat utkast där ett underlag har tomt id")
+def _(ctx: Ctx) -> None:
+    ctx.draft = replace(BALANCED, source_document_ids=("U-1", " "))
+
+
 @given("ett utkast med en rad som har både debet och kredit")
 def _(ctx: Ctx) -> None:
     both = VoucherRow(OFFICE, debit=Money(10000), credit=Money(4000))

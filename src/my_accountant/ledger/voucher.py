@@ -89,7 +89,7 @@ def _errors(voucher: _VoucherFields) -> Iterator[VoucherError]:
         yield VoucherError(
             VoucherErrorCode.MISSING_COUNTERPARTY, "motpart saknas och inget skäl är angivet"
         )
-    if not voucher.source_document_ids:
+    if not voucher.source_document_ids or any(map(_is_blank, voucher.source_document_ids)):
         yield VoucherError(VoucherErrorCode.MISSING_SOURCE, "underlag saknas")
     if not voucher.rows:
         yield VoucherError(VoucherErrorCode.EMPTY, "verifikationen har inga rader")

@@ -50,6 +50,11 @@ Egenskap: Kärnan accepterar bara balanserade verifikationer
     När kärnan validerar utkastet
     Så underkänns det med felet "MISSING_SOURCE"
 
+  Scenario: Ett underlag med tomt id underkänns
+    Givet ett balanserat utkast där ett underlag har tomt id
+    När kärnan validerar utkastet
+    Så underkänns det med felet "MISSING_SOURCE"
+
   Scenario: En rad med både debet och kredit underkänns
     Givet ett utkast med en rad som har både debet och kredit
     När kärnan validerar utkastet
