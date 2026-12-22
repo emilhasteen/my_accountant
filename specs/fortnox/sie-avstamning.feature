@@ -1,6 +1,6 @@
 # language: sv
 # Utkast.
-Egenskap: Skuggliggaren stämmer med Fortnox på öret
+Egenskap: Kopian stämmer med Fortnox på öret
 
   Scenario: Ett importerat år stämmer
     Givet en SIE-export för ett helt räkenskapsår

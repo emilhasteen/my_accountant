@@ -29,10 +29,12 @@ Ersätter: NNNN (om någon)
 
 | Nr | Beslut | Status |
 |---|---|---|
-| [0001](0001-fortnox-legal-huvudbok.md) | Fortnox är legal huvudbok, vår databas en skuggliggare | föreslagen |
+| [0001](0001-fortnox-legal-huvudbok.md) | Fortnox är legal huvudbok, vår databas en skuggliggare | ersatt av 0009 |
 | [0002](0002-python-fastapi-mcp-langgraph.md) | En Python-kodbas: FastAPI, MCP-server, LangGraph | accepterad |
 | [0003](0003-postgres-rls-per-tenant.md) | Postgres med RLS per tenant, append-only journal | accepterad |
 | [0004](0004-regelverk-som-versionerad-data.md) | Regelverk som versionerad data i svenska kontextfiler | accepterad |
 | [0005](0005-verifiering-i-lager.md) | Verifiering i lager med oberoende orakel | accepterad |
 | [0006](0006-byggloopen.md) | Byggloopen: specheadrar som graf, git som sanning | accepterad |
 | [0007](0007-minne-per-tenant.md) | Minne per tenant i vår data, inte i LangGraphs store | föreslagen |
+| [0008](0008-egen-postgres-i-sverige.md) | Egen Postgres i Sverige | accepterad |
+| [0009](0009-fortnox-ar-master.md) | Fortnox är master, databasen är en kopia | accepterad |

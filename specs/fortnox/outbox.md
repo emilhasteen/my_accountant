@@ -6,7 +6,7 @@ beroenden: [fortnox/adapter, data/schema]
 äger:
   - src/my_accountant/fortnox/outbox.py
   - tests/fortnox/test_outbox.py
-kontext: [docs/adr/0001-fortnox-legal-huvudbok.md, docs/adr/0003-postgres-rls-per-tenant.md]
+kontext: [docs/adr/0009-fortnox-ar-master.md, docs/adr/0003-postgres-rls-per-tenant.md]
 ensam: false
 ---
 

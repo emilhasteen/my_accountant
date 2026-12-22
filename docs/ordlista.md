@@ -7,9 +7,12 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 |---|---|---|
 | verifikation | `Voucher` | Fortnox API kallar dem vouchers |
 | verifikationsrad, kontering | `VoucherRow`, `posting` | en rad med konto, debet eller kredit |
-| verifikationsserie | `VoucherSeries` | |
+| verifikationsserie | `series` | sätts av Fortnox, t.ex. A, L eller D |
+| verifikationsnummer | `VoucherNumber` | serie och nummer från Fortnox, t.ex. A12 |
 | huvudbok | `ledger` | modulen `my_accountant.ledger` |
-| journal | `journal` | append-only, i registreringsordning |
+| journal | `journal` | kärnans modell i minnet, append-only |
+| kopian (av Fortnox) | `LedgerCopy` | bara hämtningen skriver; Fortnox är master |
+| kön (till Fortnox) | `Outbox` | godkända verifikationer som inte är bokförda än |
 | konto, kontoplan | `Account`, `ChartOfAccounts` | BAS |
 | debet, kredit | `debit`, `credit` | |
 | belopp | `Money` | heltal i öre |

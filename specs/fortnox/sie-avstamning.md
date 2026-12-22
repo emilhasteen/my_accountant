@@ -2,7 +2,7 @@
 id: fortnox/sie-avstamning
 titel: SIE-import och nattlig avstämning mot Fortnox
 status: utkast
-beroenden: [fortnox/adapter, karna/tillstandsmaskin]
+beroenden: [fortnox/hamtning, karna/tillstandsmaskin]
 äger:
   - src/my_accountant/fortnox/sie.py
   - src/my_accountant/fortnox/reconcile.py

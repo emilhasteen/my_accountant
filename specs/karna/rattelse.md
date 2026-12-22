@@ -21,7 +21,7 @@ pekar på originalet. Ingen verifikation ändras eller tas bort.
 
 ## Checklista
 
-- Vem: kärnan; senare databasen som har samma regel (`data/schema`).
+- Vem: kärnan, innan en rättelse köas till Fortnox.
 - Startar: när en bokförd verifikation visar sig vara fel.
 - Bolagsformer och bokföringsmetod: berörs inte.
 - Lagregler: BFL 5 kap. 5 §: det ska anges när rättelsen gjordes och vem som gjorde

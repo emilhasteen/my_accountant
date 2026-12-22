@@ -5,9 +5,10 @@ status: klar för bygg
 beroenden: [data/schema]
 äger:
   - src/my_accountant/memory/cases.py
+  - migrations/versions/*_arenden.py
   - tests/memory/test_cases.py
 kontext: [docs/adr/0007-minne-per-tenant.md, regelverk/README.md, docs/ordlista.md]
-ensam: false
+ensam: true
 ---
 
 # Ärendebanken
@@ -61,7 +62,7 @@ från. Kommer innehållet från en fil sparas den tolkade texten, inte filen.
   felstavningstålig sökning i titel, sammanfattning, källstycke, motpart och
   anteckningar. Filtrerar på status, typ, räkenskapsår, motpart, konto och tagg.
   Stängda ärenden kommer med och visar sin status.
-- Tabellerna ägs av `data/schema` och ligger bakom RLS.
+- Tabellerna ligger bakom RLS och skapas med `tenant_table` ur `data/schema`.
 
 ## Utanför
 
