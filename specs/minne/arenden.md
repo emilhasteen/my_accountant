@@ -57,11 +57,19 @@ från. Kommer innehållet från en fil sparas den tolkade texten, inte filen.
   ärenden eller inget.
 - Ett belopp, konto eller verifikationsnummer som inte finns i ärendets källstycke
   underkänns med felet `NOT_IN_SOURCE`. Belopp jämförs som öre, så `12 500 kr` och
-  `12500,00` är samma belopp. Okänd metadata lämnas tom.
+  `12500,00` är samma belopp. Okänd metadata lämnas tom. Kontrollen gäller när ärendet
+  skapas. Det som läggs till senare kan komma från annat håll, till exempel en
+  verifikation i Fortnox.
 - `search(text, filters) -> list[CaseHit]`: svensk fulltextsökning och
   felstavningstålig sökning i titel, sammanfattning, källstycke, motpart och
   anteckningar. Filtrerar på status, typ, räkenskapsår, motpart, konto och tagg.
-  Stängda ärenden kommer med och visar sin status.
+  Stängda ärenden kommer med och visar sin status. Titel och motpart väger tyngst, sedan
+  sammanfattningen och sist källstycket. En fråga utan sökbara ord, som "vad var det
+  där?", ger alla ärenden med senast ändrade först.
+- Andra delar av appen, som att göra-listor, kalendern och blanketter, pekar på ett
+  ärende med dess `number`. Numret ändras aldrig och återanvänds aldrig.
+- `financial_year` är kalenderåret då räkenskapsåret slutar, så 2025/26 är 2026.
+  `voucher_refs` gäller det räkenskapsåret, eftersom Fortnox börjar om numreringen varje år.
 - Tabellerna ligger bakom RLS och skapas med `tenant_table` ur `data/schema`.
 
 ## Utanför
