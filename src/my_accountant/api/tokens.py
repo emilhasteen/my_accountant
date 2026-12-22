@@ -1,0 +1,118 @@
+"""Access tokens from the login service (ADR 0012)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from threading import Lock
+from time import monotonic
+from uuid import UUID
+
+import jwt
+
+from my_accountant.api.config import Settings
+from my_accountant.api.errors import ApiError
+
+_CLOCK_DIFFERENCE = 60
+_METADATA = "/.well-known/oauth-protected-resource"
+
+
+class TokenVerifier:
+    """Says who a token belongs to. A token is only good for the company it was issued for."""
+
+    def __init__(self, settings: Settings) -> None:
+        self.issuer = settings.auth_issuer
+        self._base_url = settings.api_base_url
+        self._keys = _Keys(settings.auth_jwks_url)
+
+    def resource(self, tenant_id: UUID) -> str:
+        """The address that a token for the company must be issued for."""
+        return f"{self._base_url}/bolag/{tenant_id}/mcp"
+
+    def metadata(self, tenant_id: UUID) -> dict[str, object]:
+        """Where to log in (RFC 9728). It is the same whether or not the company exists."""
+        return {
+            "resource": self.resource(tenant_id),
+            "authorization_servers": [self.issuer],
+            "bearer_methods_supported": ["header"],
+        }
+
+    def subject(self, authorization: str | None, tenant_id: UUID) -> str:
+        """The user behind an ``Authorization`` header, or a 401."""
+        scheme, _, token = (authorization or "").partition(" ")
+        token = token.strip()
+        if scheme.lower() != "bearer" or not token:
+            raise self._login_needed(tenant_id, "du behöver logga in")
+        try:
+            claims = jwt.decode(
+                token,
+                self._keys.get(str(jwt.get_unverified_header(token).get("kid"))),
+                algorithms=["RS256", "ES256"],
+                issuer=self.issuer,
+                audience=self.resource(tenant_id),
+                leeway=_CLOCK_DIFFERENCE,
+                options={"require": ["exp", "iss", "aud", "sub"]},
+            )
+        except (jwt.PyJWTError, ValueError):
+            # Without the cause, since it can quote the token.
+            raise self._login_needed(
+                tenant_id, "inloggningen gäller inte, logga in igen", ', error="invalid_token"'
+            ) from None
+        return claims["sub"]
+
+    def _login_needed(self, tenant_id: UUID, detail: str, error: str = "") -> ApiError:
+        where = f"{self._base_url}{_METADATA}/bolag/{tenant_id}/mcp"
+        challenge = f'Bearer resource_metadata="{where}"{error}'
+        return ApiError(401, "LOGIN_NEEDED", detail, {"WWW-Authenticate": challenge})
+
+
+class _Keys:
+    """The published keys of the login service.
+
+    Known keys are used on while the service is down, so that valid tokens keep
+    working. Failed attempts also count towards the pause between attempts, so
+    that made-up key ids cannot tie up the API or the service.
+    """
+
+    FRESH = 5 * 60
+    USABLE = 24 * 60 * 60
+    PAUSE = 10
+
+    def __init__(self, url: str) -> None:
+        self._client = jwt.PyJWKClient(url, cache_jwk_set=False, timeout=5)
+        self._lock = Lock()
+        self._keys: Mapping[str, jwt.PyJWK] = {}
+        self._fetched = float("-inf")
+        self._tried = float("-inf")
+        self._down = False
+
+    def get(self, key_id: str) -> jwt.PyJWK:
+        key = self._known(key_id, self.FRESH)
+        if key is not None:
+            return key
+        # Whoever has a usable key does not wait for someone else's attempt.
+        if self._lock.acquire(blocking=self._known(key_id, self.USABLE) is None):
+            try:
+                if monotonic() - self._tried >= self.PAUSE:
+                    self._fetch()
+            finally:
+                self._lock.release()
+        key = self._known(key_id, self.USABLE)
+        if key is not None:
+            return key
+        if self._down:
+            raise ApiError(503, "LOGIN_UNAVAILABLE", "inloggningstjänsten svarar inte, försök igen")
+        raise jwt.InvalidKeyError("unknown key id")
+
+    def _known(self, key_id: str, max_age: float) -> jwt.PyJWK | None:
+        return self._keys.get(key_id) if monotonic() - self._fetched < max_age else None
+
+    def _fetch(self) -> None:
+        self._tried = monotonic()
+        try:
+            found = self._client.get_signing_keys()
+        except (jwt.PyJWTError, OSError, ValueError):
+            self._down = True
+            return
+        self._keys = {key.key_id: key for key in found if key.key_id}
+        self._fetched = self._tried
+        self._down = False
