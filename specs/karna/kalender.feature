@@ -1,8 +1,8 @@
 # language: sv
-# Utkast. Datumen är kontrollerade mot Skatteverkets webbplats i december 2026.
+# Utkast. Datumen är kontrollerade mot lagtexten och Skatteverkets webbplats i december 2026.
 Egenskap: Kalendern räknar fram bolagets återkommande aktiviteter
 
-  # SFL 26 kap.
+  # SFL 26 kap. 26 §
   Abstrakt Scenario: Kvartalsmoms förfaller i andra månaden efter kvartalet
     Givet ett aktiebolag med kvartalsmoms
     När aktiviteten "moms" för "<kvartal>" beräknas
@@ -14,7 +14,7 @@ Egenskap: Kalendern räknar fram bolagets återkommande aktiviteter
       | 2027-Q2 | 2027-08-17 |
       | 2027-Q3 | 2027-11-12 |
 
-  # SFL 26 kap.
+  # SFL 26 kap. 26 §, lagen (1930:173) 2 §
   Abstrakt Scenario: Arbetsgivardeklarationen flyttas till nästa vardag
     Givet ett aktiebolag som är arbetsgivare med högst 40 mnkr i omsättning
     När aktiviteten "arbetsgivardeklaration" för "<månad>" beräknas
@@ -27,7 +27,7 @@ Egenskap: Kalendern räknar fram bolagets återkommande aktiviteter
       | 2027-05 | 2027-06-14 |
       | 2027-07 | 2027-08-17 |
 
-  # SFL 26 kap.
+  # SFL 26 kap. 30 §, lagen (1930:173) 2 §
   Scenario: Påsken flyttar fristen för ett större bolag
     Givet ett aktiebolag som är arbetsgivare med över 40 mnkr i omsättning
     När aktiviteten "arbetsgivardeklaration" för "2027-02" beräknas
@@ -37,6 +37,12 @@ Egenskap: Kalendern räknar fram bolagets återkommande aktiviteter
   Scenario: Årsstämman följer räkenskapsårets slut
     Givet ett aktiebolag med räkenskapsår som slutar "2026-12-31"
     När aktiviteten "årsstämma" beräknas
+    Så är sista dagen "2027-06-30"
+
+  # BFL 6 kap. 7 §
+  Scenario: En enskild firmas årsbokslut ska vara klart inom sex månader
+    Givet en enskild firma med räkenskapsår som slutar "2026-12-31"
+    När aktiviteten "årsbokslut" beräknas
     Så är sista dagen "2027-06-30"
 
   Scenario: En enskild firma utan anställda har inga bolagsaktiviteter

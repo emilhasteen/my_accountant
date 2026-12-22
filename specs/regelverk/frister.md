@@ -24,43 +24,49 @@ frist har källa och parametrar, så att en ändrad frist blir data och inte kod
 - Startar: läses när en nod har filen i `kontext`.
 - Bolagsformer: AB och enskild firma. Skillnader anges per frist.
 - Bokföringsmetod: påverkar inte fristerna.
-- Lagregler: se tabellen. Paragraferna kontrolleras mot lagtexten innan noden är
-  klar för bygg.
+- Lagregler: se tabellerna.
 - Oåterkalleligt: inget.
 - Test: varje frist har källa, villkor och scenario som citerar samma källa.
 
 ## Frister
 
-Dagarna är hämtade från Skatteverkets webbplats och SKV 408 utgåva 13 i december
-2026, stämman från lagtexten. "Större" är beskattningsunderlag för moms över 40 mnkr per år.
+Kontrollerade mot gällande lagtext i december 2026. "Större" är den som redovisar
+moms på ett beskattningsunderlag över 40 mnkr per år, utan unionsinterna förvärv och import.
 
 | Aktivitet | Gäller | Senast | Källa |
 |---|---|---|---|
-| Moms, månad | alla | den 12:e i andra månaden efter perioden, den 17:e i januari och augusti | SFL 26 kap. |
-| Moms, månad | större | den 26:e i månaden efter perioden, den 27:e i december | SFL 26 kap. |
-| Moms, kvartal | alla | den 12:e i andra månaden efter kvartalet, den 17:e i augusti | SFL 26 kap. |
-| Moms, helår | EF utan EU-handel | den 12 maj året efter | SFL 26 kap. |
-| Moms, helår | AB utan EU-handel, digitalt | 12 december, 17 januari, 12 april eller 17 augusti beroende på räkenskapsårets slut | SFL 26 kap. |
-| Moms, helår | EU-handel | den 26:e i andra månaden efter beskattningsåret, den 27:e i december | SFL 26 kap. |
-| Arbetsgivardeklaration | registrerad arbetsgivare, även utan lön | den 12:e i månaden efter utbetalningen, den 17:e i januari och augusti | SFL 26 kap. |
-| Arbetsgivardeklaration | större | den 26:e, den 27:e i december; betalning den 12:e, den 17:e i januari | SFL 26 och 62 kap. |
-| Debiterad preliminärskatt | F-skatt eller SA-skatt | den 12:e varje månad, den 17:e i januari och augusti | SFL 62 kap. |
-| Debiterad preliminärskatt | större | som ovan, men den 12:e i augusti | SFL 62 kap. |
-| Inkomstdeklaration 2 | AB, digitalt | 1 december, 15 januari, 1 april eller 1 augusti beroende på räkenskapsårets slut | SFL 32 kap. |
-| Inkomstdeklaration 1 med NE | EF | den 2 maj | SFL 32 kap. |
+| Moms, månad | ej större | den 12:e i andra månaden efter perioden, den 17:e i januari och augusti | SFL 26 kap. 26 och 27 §§ |
+| Moms, månad | större | den 26:e i månaden efter perioden, den 27:e i december | SFL 26 kap. 30 § |
+| Moms, kvartal | ej större | den 12:e i andra månaden efter kvartalet, den 17:e i augusti | SFL 26 kap. 26 § |
+| Moms, helår | EF utan EU-handel | den 12 maj året efter | SFL 26 kap. 33 a § |
+| Moms, helår | AB utan EU-handel, elektroniskt | se nästa tabell | SFL 26 kap. 33 b § |
+| Moms, helår | med EU-handel | den 26:e i andra månaden efter beskattningsåret, den 27:e i december | SFL 26 kap. 33 § |
+| Arbetsgivardeklaration | ej större | den 12:e i månaden efter utbetalningen, den 17:e i januari och augusti | SFL 26 kap. 26 och 32 §§ |
+| Arbetsgivardeklaration | större | den 26:e, den 27:e i december; betalning den 12:e, den 17:e i januari | SFL 26 kap. 30 §, 62 kap. 3 § |
+| Debiterad preliminärskatt | F-skatt eller särskild A-skatt | den 12:e varje månad, den 17:e i januari och augusti; större den 12:e i augusti | SFL 62 kap. 4 § |
+| Inkomstdeklaration 2 | AB, elektroniskt | se nästa tabell | SFL 32 kap. 2 § |
+| Inkomstdeklaration 1 med NE | EF | den 2 maj | SFL 32 kap. 1 § |
 | Årsstämma | AB | 6 månader efter räkenskapsårets slut | ABL 7 kap. 10 § |
-| Årsredovisning till Bolagsverket | AB | 1 månad efter fastställelsen, senast 7 månader efter årets slut | ÅRL 8 kap. |
-| Årsbokslut | EF | se `Att verifiera` | BFL 6 kap. |
+| Årsredovisning till Bolagsverket | AB | 1 månad efter fastställelsen; förseningsavgift efter 7 månader från årets slut | ÅRL 8 kap. 3 och 6 §§ |
+| Årsbokslut | EF | så snart det kan ske, senast 6 månader efter räkenskapsårets slut | BFL 6 kap. 7 § |
 
-Infaller en skattefrist på en lördag, söndag eller helgdag flyttas den till nästa vardag.
+Ett AB:s frister vid elektronisk inlämning beror på när beskattningsåret går ut:
 
-`Att verifiera:`
+| Beskattningsåret går ut | Moms, helår | Inkomstdeklaration 2 |
+|---|---|---|
+| 31 december | 17 augusti | 1 augusti |
+| 30 april | 12 december | 1 december |
+| 30 juni | 17 januari | 15 januari |
+| 31 augusti | 12 april | 1 april |
 
-- exakta paragrafer i SFL 26, 32 och 62 kap. och ÅRL 8 kap.,
-- när årsbokslutet för en enskild firma senast ska vara upprättat,
-- om helgregeln även gäller stämman och inlämningen till Bolagsverket, och om
-  midsommar-, jul- och nyårsafton räknas som helgdagar,
-- hur "större" avgörs under året och första året.
+Går räkenskapsåret ut en annan dag bestäms beskattningsårets slut av SFL 3 kap. 4 §.
+Preliminärskatten betalas från beskattningsårets andra månad till och med månaden
+efter dess utgång.
+
+Infaller sista dagen på en lördag, söndag, annan allmän helgdag, midsommarafton,
+julafton eller nyårsafton får åtgärden göras nästa vardag (lagen 1930:173, 2 §).
+
+`Att verifiera:` hur "större" avgörs under året och under bolagets första år.
 
 ## Gränssnitt
 

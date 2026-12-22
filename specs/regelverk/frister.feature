@@ -1,5 +1,5 @@
 # language: sv
-# Utkast. Paragraferna kompletteras när lagtexten är kontrollerad.
+# Utkast. Kompletteras med ett scenario per frist när urvalet är bestämt.
 Egenskap: Frister finns som parametrar med källa
 
   Scenario: Varje frist har källa och villkor
