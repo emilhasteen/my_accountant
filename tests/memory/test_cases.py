@@ -433,6 +433,21 @@ def test_what_is_not_there_is_not_found(bank_of_three: Ctx, question: str) -> No
     assert len(bank_of_three.search()) == 3
 
 
+def test_what_a_case_is_about_outranks_what_its_source_mentions(ctx: Ctx) -> None:
+    """A long source passage mentions much that the case is not about."""
+    ctx.text = "Hotellet i Malmö kostade mer än väntat. Fråga även Kontorsbolaget."
+    whole = (Span(0, len(ctx.text)),)
+    ctx.split(
+        CaseDraft("Hotellet", whole),
+        CaseDraft("Hyran", whole, counterparty="Kontorsbolaget"),
+        CaseDraft("Annat", whole, summary="Resan till Malmö"),
+        CaseDraft("Övrigt", whole),
+    )
+    for question, first in [("hotellet", 1), ("hotelet", 1), ("kontorsbolagt", 2), ("malmö", 3)]:
+        assert ctx.search(question)[0] == first
+        assert len(ctx.search(question)) == 4
+
+
 def test_notes_and_summaries_can_be_searched(bank_of_three: Ctx) -> None:
     bank_of_three.use(lambda bank: bank.add_note(3, "Gäller försäkringspremien", "Emil"))
     bank_of_three.use(lambda bank: bank.update(1, "Emil", summary="Dubbelbetald faktura"))
