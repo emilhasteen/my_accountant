@@ -270,6 +270,9 @@ class CaseBank:
 
     def update(self, number: int, by: str, **changes: Unpack[CaseChanges]) -> None:
         """Change metadata or status. Later findings need not be in the source text."""
+        unknown = changes.keys() - CaseChanges.__annotations__.keys()
+        if unknown:
+            raise ValueError(f"går inte att ändra: {', '.join(sorted(unknown))}")
         if "title" in changes:
             _require(changes["title"], "ärendet saknar rubrik")
         self._change(number, by, dict(changes))
@@ -278,9 +281,10 @@ class CaseBank:
         """Make two cases point to each other."""
         if first == second:
             raise ValueError("ett ärende kan inte kopplas till sig självt")
-        for number, other in sorted([(first, second), (second, first)]):
-            related = self._locked(number).related
-            self._change(number, by, {"related": tuple(sorted({*related, other}))})
+        cases = {number: self._locked(number) for number in sorted([first, second])}
+        for number, other in [(first, second), (second, first)]:
+            related = tuple(sorted({*cases[number].related, other}))
+            self._change(number, by, {"related": related})
 
     def search(
         self, question: str = "", filters: CaseFilters | None = None, limit: int | None = None
@@ -288,7 +292,8 @@ class CaseBank:
         """Cases that match any word of the question, the best first.
 
         Words are compared by their Swedish stem and, unless they hold digits, also
-        with room for misspellings. A question without any telling word lists every
+        with room for misspellings. What the case is about weighs more than what its
+        source mentions. A question without any telling word lists every
         case, the latest change first.
         """
         filters = filters or CaseFilters()
@@ -296,13 +301,18 @@ class CaseBank:
             "match.score",
             """
             CROSS JOIN LATERAL (
-                SELECT count(*) AS words, coalesce(sum(CASE
-                    WHEN lexeme = ANY(tsvector_to_array(to_tsvector('swedish', c.search_text)))
+                SELECT count(*) AS words, coalesce(sum(part.weight * CASE
+                    WHEN lexeme = ANY(tsvector_to_array(to_tsvector('swedish', part.text)))
                     THEN 1
-                    WHEN lexeme ~ '^[^0-9]{4,}$' AND word_similarity(lexeme, c.search_text) >= 0.5
-                    THEN word_similarity(lexeme, c.search_text) / 2
+                    WHEN lexeme ~ '^[^0-9]{4,}$' AND word_similarity(lexeme, part.text) >= 0.5
+                    THEN word_similarity(lexeme, part.text) / 2
                     ELSE 0 END), 0) AS score
                 FROM unnest(tsvector_to_array(to_tsvector('swedish', :question))) AS lexeme
+                CROSS JOIN (VALUES
+                    (concat_ws(' ', c.state->>'title', c.state->>'counterparty'), 4),
+                    (c.state->>'summary', 2),
+                    (c.search_text, 1)
+                ) AS part (text, weight)
             ) AS match
             WHERE (match.words = 0 OR match.score > 0)
             AND (cardinality(CAST(:status AS text[])) = 0
@@ -503,7 +513,7 @@ def _errors(index: int, draft: CaseDraft, source: str) -> list[CaseError]:
         *(
             f"kontot {account.value}"
             for account in draft.accounts
-            if not _found(rf"(?<!\d)(?<!\d[.,]){account.value}(?!\d|[.,]\d)", passages)
+            if not _found(rf"(?<!\d){account.value}(?!\d|[.,]\d\d?(?!\d))", passages)
         ),
         *(
             f"verifikationen {ref}"
@@ -521,8 +531,11 @@ def _found(pattern: str, passages: Iterable[str]) -> bool:
 
 
 # Digits, grouped by blanks or full stops or not at all, and at most two decimals.
+# The end of a date or a voucher number does not start a group: in ``2025-01-12 500``
+# and ``A12 500`` the amount is 500.
 _AMOUNT = re.compile(
-    r"(?<!\d)([0-9]{1,3}(?:[ .\u00a0\u202f][0-9]{3})+(?![0-9])|[0-9]+)"
+    r"(?<!\d)((?<!\d-\d\d-)(?<!\d/)(?<!\b[^\W\d_])"
+    r"[0-9]{1,3}(?:[ .\u00a0\u202f][0-9]{3})+(?![0-9])|[0-9]+)"
     r"(?:[.,]([0-9]{1,2})(?![0-9]))?"
 )
 
