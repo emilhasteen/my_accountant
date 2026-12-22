@@ -82,7 +82,6 @@ Parametrar:
 Källa: SFL 26 kap. 26 och 32 §§
 Gäller: ej större
 Regel: Senast den 12:e i månaden efter utbetalningen, i januari och augusti senast den 17:e.
-Den lämnas varje månad så länge bolaget är registrerat som arbetsgivare, även utan lön.
 Parametrar:
 - månader_efter = 1 (månader)
 - dag = 12 (dag i månaden)
@@ -109,8 +108,9 @@ Källa: SFL 62 kap. 4 §
 Gäller: F-skatt eller särskild A-skatt
 Regel: Betalas med lika stora belopp den 12:e varje månad, i januari och augusti den 17:e.
 Större betalar den 12:e även i augusti. Betalningarna går från beskattningsårets andra
-månad till och med månaden efter dess utgång. För brutet beskattningsår gäller SFL
-3 kap. 5 §.
+månad till och med månaden efter dess utgång. Går beskattningsåret ut en annan dag än
+31 december, 30 april, 30 juni eller 31 augusti räknas månaderna från det år som går ut
+på nästa av de dagarna (SFL 3 kap. 5 §).
 Parametrar:
 - dag = 12 (dag i månaden)
 - dag_januari = 17 (dag i månaden)
@@ -153,7 +153,8 @@ Källa: ÅRL 8 kap. 3 och 6 §§
 Gäller: AB
 Regel: Ska ha kommit in till Bolagsverket inom en månad efter att stämman fastställde
 resultat- och balansräkningen. Har den inte kommit in inom sju månader från
-räkenskapsårets utgång tas en förseningsavgift ut.
+räkenskapsårets utgång tas en förseningsavgift ut. Parametern `månader_efter` är den
+yttre gränsen för avgiften; fristen räknas från fastställelsen.
 Parametrar:
 - månader_efter_fastställelse = 1 (månader)
 - månader_efter = 7 (månader)
@@ -167,6 +168,8 @@ Parametrar:
 - månader_efter = 6 (månader)
 
 ## När sista dagen är en helgdag
+
+Helgregeln är ingen egen frist och har därför inga parametrar. Den flyttar de andra.
 
 ### R-FRIST-15: Helgregel
 
