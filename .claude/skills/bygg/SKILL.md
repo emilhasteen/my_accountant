@@ -104,7 +104,7 @@ en underkänd granskning (du räknar med `varv`). När noden är i fas `fast`:
 
 - stanna den noden, starta ingen ny byggare för den,
 - visa grindtolkens sammanfattning och din bästa gissning om vad i specen som är fel,
-- fråga med flerval: A) förfina specen (rekommenderas), B) ett varv till på Opus 5.5,
+- fråga med flerval: A) förfina specen (rekommenderas), B) ett varv till på Opus,
   C) släpp noden.
 
 Tredje varvet kör byggaren med `model: opus` i Agent-anropet.
