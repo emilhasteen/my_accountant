@@ -357,7 +357,7 @@ def test_accounts_can_be_listed_without_blanks(ctx: Ctx) -> None:
 
 
 def test_accounts_and_voucher_numbers_must_be_in_the_source(ctx: Ctx) -> None:
-    source = "A 12 och l5 ligger på 2440, inte 24401 eller B4401. 1 930 kr i 3 delar."
+    source = "A\xa012 och l5 ligger på 2440, inte 24401 eller B4401. 1 930 kr i 3 delar."
     refs = tuple(VoucherNumber.parse(number) for number in ("A12", "L5"))
     accounts = (AccountNumber(2440),)
     assert not_in_source(ctx, source, voucher_refs=refs, accounts=accounts) == 0
