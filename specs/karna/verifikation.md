@@ -1,7 +1,7 @@
 ---
 id: karna/verifikation
 titel: Verifikationer med dubbel bokföring
-status: klar för bygg
+status: byggd
 beroenden: [karna/pengar, karna/konton]
 äger:
   - src/my_accountant/ledger/voucher.py
