@@ -1,6 +1,6 @@
 # 0012: Inloggning via en extern OAuth-tjänst
 
-Status: föreslagen
+Status: accepterad
 
 ## Sammanhang
 
