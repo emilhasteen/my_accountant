@@ -1,7 +1,7 @@
 ---
 id: karna/perioder
 titel: Räkenskapsår, perioder och låsning
-status: klar för bygg
+status: byggd
 beroenden: [karna/rattelse]
 äger:
   - src/my_accountant/ledger/company.py
