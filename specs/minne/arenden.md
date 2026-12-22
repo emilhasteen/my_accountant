@@ -1,7 +1,7 @@
 ---
 id: minne/arenden
 titel: Ärendebank för utestående frågor per bolag
-status: klar för bygg
+status: byggd
 beroenden: [data/schema]
 äger:
   - src/my_accountant/memory/cases.py
