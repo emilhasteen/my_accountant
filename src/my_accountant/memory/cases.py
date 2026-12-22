@@ -241,7 +241,8 @@ class CaseBank:
         ]
         if errors:
             raise InvalidDrafts(errors)
-        cases = tuple(self._create(saved, draft, created_by) for draft in drafts)
+        with self._conn.begin_nested():
+            cases = tuple(self._create(saved, draft, created_by) for draft in drafts)
         covering = self._select("WHERE c.intake_id = :intake", intake=saved.id)
         spans = [span for case in covering for span in case.source_spans]
         return SplitResult(cases, _uncovered(saved.text, spans))
@@ -380,7 +381,12 @@ class CaseBank:
             return
         now = datetime.now(UTC)
         kind = CaseEventKind.CHANGED if note is None else CaseEventKind.NOTE
-        self._add_event(number, CaseEvent(kind, now, by, note, new))
+        with self._conn.begin_nested():
+            self._add_event(number, CaseEvent(kind, now, by, note, new))
+            self._bring_up_to_date(case, now)
+
+    def _bring_up_to_date(self, case: Case, now: datetime) -> None:
+        number = case.number
         events = self.history(number)
         state = state_after(events)
         self._conn.execute(
@@ -502,7 +508,8 @@ def _errors(index: int, draft: CaseDraft, source: str) -> list[CaseError]:
     if not draft.title.strip():
         refuse(CaseErrorCode.MISSING_TITLE, "rubriken saknas")
     if not draft.source_spans or any(
-        not 0 <= span.start < span.end <= len(source) for span in draft.source_spans
+        not (0 <= span.start < span.end <= len(source) and source[span.start : span.end].strip())
+        for span in draft.source_spans
     ):
         refuse(CaseErrorCode.INVALID_SPAN, "källstycket finns inte i texten")
         return errors
@@ -513,12 +520,14 @@ def _errors(index: int, draft: CaseDraft, source: str) -> list[CaseError]:
         *(
             f"kontot {account.value}"
             for account in draft.accounts
-            if not _found(rf"(?<!\d){account.value}(?!\d|[.,]\d\d?(?!\d))", passages)
+            if not _found(
+                rf"(?<!\d){_NOT_IN_VOUCHER}{account.value}(?!\d|[.,]\d\d?(?!\d))", passages
+            )
         ),
         *(
             f"verifikationen {ref}"
             for ref in draft.voucher_refs
-            if not _found(rf"(?<!\w){re.escape(ref.series)}[ \-]?{ref.number}(?!\d)", passages)
+            if not _found(_voucher_pattern(ref), passages)
         ),
     ]
     for what in missing:
@@ -527,15 +536,26 @@ def _errors(index: int, draft: CaseDraft, source: str) -> list[CaseError]:
 
 
 def _found(pattern: str, passages: Iterable[str]) -> bool:
-    return any(re.search(pattern, passage, re.IGNORECASE) for passage in passages)
+    return any(re.search(pattern, passage) for passage in passages)
+
+
+def _voucher_pattern(ref: VoucherNumber) -> str:
+    """``A12``, ``a12``, ``A-12`` or ``A 12``, but not ``a 12``: "i 3 delar" is no voucher."""
+    series = re.escape(ref.series)
+    return rf"(?<!\w)(?:(?i:{series})-?|{series} ){ref.number}(?!\d)"
+
+
+# The digits do not follow directly on one or two letters that can be a series.
+_NOT_IN_VOUCHER = r"(?<!\b[^\W\d_])(?<!\b[A-ZÅÄÖ]{2})"
 
 
 # Digits, grouped by blanks or full stops or not at all, and at most two decimals.
 # The end of a date or a voucher number does not start a group: in ``2025-01-12 500``
 # and ``A12 500`` the amount is 500.
 _AMOUNT = re.compile(
-    r"(?<!\d)((?<!\d-\d\d-)(?<!\d/)(?<!\b[^\W\d_])"
-    r"[0-9]{1,3}(?:[ .\u00a0\u202f][0-9]{3})+(?![0-9])|[0-9]+)"
+    r"(?<!\d)((?<!\d-\d\d-)(?<!\b20\d\d-)(?<!\d/)"
+    + _NOT_IN_VOUCHER
+    + r"[0-9]{1,3}(?:[ .\u00a0\u202f][0-9]{3})+(?![0-9])|[0-9]+)"
     r"(?:[.,]([0-9]{1,2})(?![0-9]))?"
 )
 
