@@ -10,6 +10,7 @@ Den här filen är startpunkten. De detaljerade filerna skrivs av noderna under
 |---|---|---|
 | `bokforingslagen.md` | BFL och BFNAR 2013:2: löpande bokföring, verifikationer, rättelser, arkivering | `regelverk/bokforingslagen` |
 | `moms.md` | momssatser, momsperioder, omvänd skattskyldighet | `regelverk/moms` |
+| `frister.md` | frister för moms, arbetsgivardeklaration, preliminärskatt, bokslut och inkomstdeklaration | `regelverk/frister` |
 | `bas/` | BAS-kontoplanen som data | `regelverk/bas` |
 | `foretagsprofil.md` | vad en företagsprofil innehåller (mall, inte kunddata) | `regelverk/foretagsprofil` |
 
