@@ -3,7 +3,11 @@ name = "my-accountant"
 version = "0.0.0"
 description = "Agentisk bokföringsapp för svenska bolag. Se CLAUDE.md."
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "alembic>=1.14",
+    "psycopg[binary]>=3.2",
+    "sqlalchemy>=2",
+]
 
 [dependency-groups]
 dev = [
@@ -12,6 +16,7 @@ dev = [
     "ruff>=0.17",
     "pyright>=1.1.414",
     "hypothesis>=6",
+    "testcontainers>=4",
 ]
 
 [tool.uv]
