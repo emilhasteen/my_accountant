@@ -1,7 +1,7 @@
 ---
 id: mcp/onboarding
 titel: Onboarding av ett nytt bolag med uppgifter från Fortnox
-status: utkast
+status: klar för bygg
 beroenden: [mcp/lasverktyg, minne/foretagsprofil, fortnox/adapter]
 äger:
   - src/my_accountant/mcp/onboarding_tools.py
@@ -23,7 +23,7 @@ innan det sparas i företagsprofilen.
 ## Checklista
 
 - Vem: Emil via Claude.
-- Startar: ett verktygsanrop när bolaget är kopplat till Fortnox. Kan köras igen när
+- Startar: ett verktygsanrop när bolaget är kopplat till Fortnox, vilket krävs. Kan köras igen när
   något ändras, till exempel momsperioden.
 - Bolagsformer: AB och enskild firma, med olika obligatoriska uppgifter.
 - Bokföringsmetod: hämtas per räkenskapsår och bekräftas.
@@ -39,19 +39,14 @@ innan det sparas i företagsprofilen.
   källa (`Fortnox` eller `saknas`) och vad som återstår att fråga om.
 - `spara_onboarding(uppgifter)`: sparar en ny version av profilen efter bekräftelse.
   En ändrad momsperiod får ett startdatum, så att äldre perioder inte räknas om.
-- `Att verifiera:` vilka uppgifter Fortnox API lämnar ut. Räkenskapsår och
-  bokföringsmetod finns på räkenskapsåret enligt en tredjepartsbeskrivning av API:t.
-  Ett fält för momsperiod har inte hittats, så den blir troligen en fråga.
+- Utan en Fortnox-koppling blir svaret felet `FORTNOX_NOT_CONNECTED`. Inget sparas.
+- En uppgift som Fortnox API inte lämnar ut markeras `saknas` och blir en fråga. Vilka
+  uppgifter som finns avgörs av Fortnox OpenAPI-spec i `fortnox/adapter`; räkna inte
+  med att momsperioden är en av dem.
 
 ## Utanför
 
 - Inloggningen mot Fortnox (`fortnox/adapter`).
+- Bolag utan Fortnox.
+- Tidigare års bokföring (`fortnox/sie-avstamning`).
 - Kalendern (`mcp/kalender`) och profilens lagring (`minne/foretagsprofil`).
-
-## Öppna frågor
-
-1. Ska ett bolag kunna läggas till utan Fortnox? A) nej (rekommenderas, Fortnox är den
-   legala huvudboken enligt ADR 0001), B) ja, då frågar Claude om alla uppgifter.
-2. Ska onboardingen även hämta tidigare års bokföring? A) nej, bara uppgifterna om
-   bolaget (rekommenderas, importen är en egen nod: `fortnox/sie-avstamning`),
-   B) ja, i samma steg.
