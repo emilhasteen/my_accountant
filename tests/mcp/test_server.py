@@ -293,7 +293,7 @@ def test_an_incomplete_file_of_tools_stops_the_start(
     monkeypatch: pytest.MonkeyPatch,
     missing: str,
 ) -> None:
-    (tmp_path / "halv_tools.py").write_text(TOOL_FILE.replace(missing, "nagot_annat"))
+    (tmp_path / "halv_tools.py").write_text(f"{TOOL_FILE}\ndel {missing}\n")
     monkeypatch.setattr(my_accountant.mcp, "__path__", [str(tmp_path)])
     settings = Settings(login_service.issuer, login_service.jwks_url, "https://bok.example", "-")
     try:

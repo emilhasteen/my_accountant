@@ -136,7 +136,9 @@ class ToolFailed(Exception):
 
     def __init__(self, answer: str) -> None:
         super().__init__(answer)
-        self.problem: dict[str, Any] = json.loads(answer) if answer.startswith("{") else {}
+        # The SDK puts "Error executing tool <name>: " in front.
+        _, start, rest = answer.partition(": {")
+        self.problem: dict[str, Any] = json.loads("{" + rest) if start else {}
 
 
 @dataclass
@@ -176,7 +178,7 @@ def running(db: Database, login: Login) -> Generator[Server]:
 
 @dataclass
 class Claude:
-    """Talks to the MCP server with the client of the MCP SDK, as a chat that is connected to one company as one user."""
+    """A chat that is connected to one company as one user, with the client of the MCP SDK."""
 
     server: Server
     tenant_id: UUID
@@ -218,7 +220,7 @@ class Claude:
         async def ask() -> Any:
             token = self.server.login.token(self.tenant_id, self.subject)
             url = f"{self.server.login.base_url}/bolag/{self.tenant_id}/mcp"
-            mode = "legacy" if self.protocol == "2025-11-25" else self.protocol
+            mode = "legacy" if self.protocol == "2025-11-25" else "auto"
             async with (
                 self.server.http(token) as http,
                 Client(streamable_http_client(url, http_client=http), mode=mode) as client,
