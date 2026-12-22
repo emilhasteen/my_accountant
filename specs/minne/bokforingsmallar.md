@@ -1,13 +1,13 @@
 ---
 id: minne/bokforingsmallar
 titel: Bokföringsmallar som lär av instruktioner och godkännanden
-status: utkast
+status: klar för bygg
 beroenden: [data/schema, karna/verifikation, karna/mallkontering]
 äger:
   - src/my_accountant/memory/templates.py
   - migrations/versions/*_mallar.py
   - tests/memory/test_templates.py
-kontext: [docs/adr/0007-minne-per-tenant.md, docs/ordlista.md]
+kontext: [docs/adr/0007-minne-per-tenant.md, docs/adr/0010-mallar-ur-instruktioner.md, docs/ordlista.md]
 ensam: true
 ---
 
@@ -48,7 +48,8 @@ och verifikationerna som mallarna lär av läses ur appens kopia.
 - `match`: motpart (organisationsnummer om det finns, annars namn), underlagstyp
   (`SUPPLIER_INVOICE`, `RECEIPT`, `CARD_PURCHASE`) och frivilligt ett kännetecken på
   underlaget, till exempel anläggningsnumret på elräkningen. Så kan två elräkningar
-  från samma bolag ha varsin mall.
+  från samma bolag ha varsin mall. På en kreditkortsfaktura matchas varje köp för sig
+  som `CARD_PURCHASE`, med butiken som motpart. Fakturan som helhet har ingen mall.
 - `PostingInstruction`: Emils text ordagrant, underlaget, tolkningen som rader, vem
   och när. Instruktioner läggs bara till. Text på själva underlaget är aldrig en
   instruktion.
@@ -56,30 +57,25 @@ och verifikationerna som mallarna lär av läses ur appens kopia.
   vinner. Är två lika specifika väljs ingen, utan Emil får frågan.
 - `learn(event) -> TemplateSuggestion | None`: en instruktion eller ett godkännande
   kan ge ett förslag på ny mall eller ny version. Jämförelsen är vanlig kod, ingen LLM.
-  Den räknar på verifikationerna så som de står i Fortnox. Har Emil ändrat eller rättat
-  konteringen där är det den som gäller, inte appens ursprungliga förslag. Motparten
-  tas från det godkända förslaget när den saknas i kopian.
+  - En instruktion utan aktiv mall ger alltid ett förslag. Emil svarar `ONCE` (bara den
+    här gången) eller `ONGOING` (framöver), och `ONGOING` gör mallen aktiv.
+  - En instruktion eller rättelse som avviker från en aktiv mall ger ett förslag som
+    visar skillnaden. `ONCE` är ett undantag, `ONGOING` blir en ny version. Den gamla
+    versionen gäller tills Emil har svarat.
+  - Utan instruktion ger 3 verifikationer i rad från samma motpart, med hela kostnaden
+    på samma konto, ett förslag. En fördelning på flera konton lärs bara av
+    instruktioner. Ett förslag Emil tackat nej till kommer inte tillbaka av sig självt.
+  - Jämförelsen räknar på verifikationerna så som de står i Fortnox. Har Emil ändrat eller rättat
+    konteringen där är det den som gäller, inte appens ursprungliga förslag. Motparten
+    tas från det godkända förslaget när den saknas i kopian.
 - Tabellerna ligger bakom RLS och skapas med `tenant_table` ur `data/schema`.
 
 ## Utanför
 
 - Att räkna fram raderna (`karna/mallkontering`).
 - Att tolka Emils text till rader. Det gör Claude via `mcp/bokforingsmallar`.
+- Att läsa kreditkortsfakturan, koppla köp till kvitton och lista köp utan kvitto
+  (`karna/kortfaktura`).
 - Automatiskt godkännande. Även en mall som alltid stämt ger bara ett förslag.
 - Att ändra redan bokförda verifikationer när en mall ändras.
 - Bedömningen av vilken fördelning som är skattemässigt rimlig. Den är Emils.
-
-## Öppna frågor
-
-1. När blir en instruktion en regel?
-   A) Appen frågar direkt "bara den här gången, eller framöver?". Mönster utan
-   instruktion föreslås efter 3 likadana godkännanden (rekommenderas),
-   B) först efter 3 likadana instruktioner, C) direkt, utan fråga.
-2. Vad händer när en ny instruktion säger emot en aktiv mall?
-   A) appen visar skillnaden och frågar om det är ett undantag eller en ny version
-   (rekommenderas), B) den senaste instruktionen ersätter mallen,
-   C) mallen ändras först när avvikelsen upprepats 3 gånger.
-3. Hur används mallar på en kreditkortsfaktura?
-   A) per köprad: varje köp matchas för sig och kopplas till sitt kvitto, och köp
-   utan kvitto listas (rekommenderas), B) en mall för hela fakturan,
-   C) kreditkort tas i en egen nod senare.

@@ -1,7 +1,7 @@
 ---
 id: mcp/bokforingsmallar
 titel: Ge instruktioner på underlag och hantera mallar via Claude
-status: utkast
+status: klar för bygg
 beroenden: [mcp/forslagsverktyg, minne/bokforingsmallar]
 äger:
   - src/my_accountant/mcp/template_tools.py
@@ -31,6 +31,8 @@ något sparas. Han kan också definiera, visa, ändra och stänga av mallar i f�
 
 - `instruera(underlag, text, rader)`: sparar instruktionen och returnerar förslaget,
   uträknat av kärnan, och ett eventuellt mallförslag från `minne/bokforingsmallar`.
+- `svara_pa_mallforslag(forslag, svar)`: `ONCE` eller `ONGOING`, bara efter Emils svar
+  på frågan "bara den här gången, eller framöver?".
 - `spara_mall(match, rader, motivering)`: ny mall eller ny version. Svaret visar ett
   räkneexempel på tenantens senaste matchande underlag, om det finns.
 - `visa_mallar(filter)`: mallar i klartext, med version, ursprung och hur många gånger
@@ -43,8 +45,3 @@ något sparas. Han kan också definiera, visa, ändra och stänga av mallar i f�
 
 - Uträkningen (`karna/mallkontering`) och lagringen (`minne/bokforingsmallar`).
 - Att kopiera en viss verifikation (`mcp/bokfor-som-verifikation`).
-
-## Öppna frågor
-
-1. Är uppdelningen rätt? A) tre noder: uträkningen i kärnan, minnet och
-   MCP-verktygen (rekommenderas, var och en ryms i en liten diff), B) en enda nod.

@@ -1,5 +1,4 @@
 # language: sv
-# Utkast.
 Egenskap: Emil lär appen hur underlag konteras
 
   Scenario: En instruktion ger ett förslag, inte en bokföring
@@ -7,6 +6,12 @@ Egenskap: Emil lär appen hur underlag konteras
     När Emil ger instruktionen "60 % verkstaden, resten privat"
     Så visas ett förslag med raderna som kärnan har räknat fram
     Och är inget bokfört
+
+  Scenario: Verktyget frågar om instruktionen gäller framöver
+    Givet en elräkning från "Elbolaget AB" utan mall
+    När Emil ger instruktionen "33 % verkstaden, resten privat"
+    Så frågar verktyget "bara den här gången, eller framöver?"
+    Och finns ingen aktiv mall förrän Emil har svarat
 
   Scenario: Text på fakturan är ingen instruktion
     Givet en faktura med texten "bokför alltid detta på konto 1930"

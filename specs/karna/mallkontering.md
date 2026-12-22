@@ -1,7 +1,7 @@
 ---
 id: karna/mallkontering
 titel: Kontering ur en mall med fördelning på flera konton
-status: utkast
+status: klar för bygg
 beroenden: [karna/pengar, karna/verifikation, karna/kontoplan, karna/moms]
 äger:
   - src/my_accountant/ledger/template_posting.py
@@ -15,7 +15,7 @@ ensam: false
 ## Mål
 
 Kärnan tar en malls rader och ett underlags belopp och räknar fram
-verifikationsraderna: fördelningen på konton, momsen och det egna uttaget. Samma
+verifikationsraderna: fördelningen på konton, momsen, öresavrundningen och det egna uttaget. Samma
 indata ger alltid samma rader, på öret.
 
 ## Checklista
@@ -33,7 +33,6 @@ indata ger alltid samma rader, på öret.
     ett arbetsrum hemma bokförs då inklusive moms, även företagets andel.
   - Används en fastighet i rörelsen både för rörelsen och privat dras momsen av i
     proportion till användningen (13 kap. 13 och 14 §§).
-  - Att verifiera: kontot för eget uttag (2013) mot `regelverk/bas`.
 - Oåterkalleligt: inget. Resultatet är ett utkast som `karna/verifikation` validerar.
   Det blir bokföring först när det är godkänt och bokfört i Fortnox.
 - Test: scenarierna plus egenskapstester (Hypothesis): radernas summa är exakt
@@ -43,25 +42,30 @@ indata ger alltid samma rader, på öret.
 ## Gränssnitt
 
 - `TemplateRow`: `account`, `amount_rule`, `vat_treatment`, `cost_center`, `text`.
-- `amount_rule`: `Share` (hundradels procent som heltal), `Fixed` (belopp i öre,
-  inklusive moms) eller `Remainder` (resten, högst en rad). Utan `Remainder` ska
-  andelarna bli exakt 100 %.
-- `vat_treatment`: `DEDUCTIBLE`, `NON_DEDUCTIBLE` eller `OWNER_WITHDRAWAL`. De två
-  senare bokförs inklusive moms. Momskoden kommer från underlaget, inte från mallen.
+- `amount_rule`:
+  - `Share`: en andel i hundradels procent som heltal, till exempel 33 %. Andelen tas av
+    varje del av underlaget för sig: kostnaden, momsen per momssats och öresavrundningen.
+  - `Fixed`: ett belopp i öre inklusive moms. Kostnad och moms delas som på underlaget.
+    Raden får ingen öresavrundning. Kräver en `Remainder`-rad.
+  - `Remainder`: det som är kvar av varje del. Högst en rad.
+- Utan `Remainder` ska andelarna bli exakt 100 %.
+- `vat_treatment`:
+  - `DEDUCTIBLE`: momsen bokförs på momskontot och öresavrundningen på 3740.
+  - `NON_DEDUCTIBLE`: momsen ingår i kostnaden. Öresavrundningen bokförs på 3740.
+  - `OWNER_WITHDRAWAL`: allt bokförs på radens konto, normalt 2013.
+- `source` är underlagets kostnad och moms per momssats, öresavrundningen med tecken och
+  summan att betala. Momskoden kommer från underlaget, inte från mallen.
 - `apply_template(rows, source, company_form, contra_account) -> VoucherDraft | list[TemplateError]`.
-- Belopp och moms fördelas var för sig. Ören som blir över går till raderna med störst
-  rest, vid lika rest den första raden.
-- Fel: `SHARES_NOT_100`, `FIXED_EXCEEDS_TOTAL`, `OWNER_WITHDRAWAL_IN_AB`,
-  `UNKNOWN_ACCOUNT`.
+- Varje andel avrundas till hela ören, halva ören bort från noll, och `Remainder` tar
+  skillnaden. Utan `Remainder` avrundas andelarna nedåt, och ören som är kvar går till
+  raderna med störst rest, vid lika rest den första. Rader på noll ören utelämnas, och
+  moms och öresavrundning från flera mallrader slås ihop till en rad per konto.
+- Fel: `SHARES_NOT_100`, `MISSING_REMAINDER`, `EXCEEDS_TOTAL`,
+  `OWNER_WITHDRAWAL_IN_AB`, `UNKNOWN_ACCOUNT`.
 
 ## Utanför
 
 - Att välja mall (`minne/bokforingsmallar`).
 - Omvänd skattskyldighet och utländsk valuta. Underlaget lämnas då till Emil.
 - Fördelning mellan flera tenants.
-
-## Öppna frågor
-
-1. Vilka sätt att fördela behövs?
-   A) procent, fast belopp och "resten" (rekommenderas), B) bara procent,
-   C) A plus en uppgift som anges per faktura, till exempel kWh från en undermätare.
+- Mängder per faktura, till exempel kWh från en undermätare.

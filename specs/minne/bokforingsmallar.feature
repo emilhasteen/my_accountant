@@ -1,5 +1,4 @@
 # language: sv
-# Utkast.
 Egenskap: Mallar växer ur instruktioner och godkännanden och går att stänga av
 
   Scenario: En instruktion som gäller framöver blir en mall
@@ -15,7 +14,7 @@ Egenskap: Mallar växer ur instruktioner och godkännanden och går att stänga 
     Och finns ingen mall för "Elbolaget AB"
 
   Scenario: Tre likadana godkännanden ger ett mallförslag
-    Givet tre godkända verifikationer från leverantören "Kontorsgrossisten AB" med kontot 6110
+    Givet tre bokförda verifikationer från leverantören "Kontorsgrossisten AB" med kontot 6110
     När agenten ser mönstret
     Så föreslår den en mall som Emil kan godkänna
 
@@ -41,6 +40,25 @@ Egenskap: Mallar växer ur instruktioner och godkännanden och går att stänga 
     När Emil ger instruktionen "70 % verkstaden" på en ny elräkning
     Så visas skillnaden mellan 60 % och 70 %
     Och är version 1 fortfarande aktiv tills Emil har svarat
+
+  Scenario: Ett undantag lämnar mallen orörd
+    Givet en aktiv mall i version 1 för "Elbolaget AB" med 60 % kostnad
+    Och instruktionen "70 % verkstaden" på en ny elräkning
+    När Emil svarar att instruktionen bara gäller den här gången
+    Så är version 1 fortfarande aktiv
+
+  Scenario: En ändring framöver blir en ny version
+    Givet en aktiv mall i version 1 för "Elbolaget AB" med 60 % kostnad
+    Och instruktionen "70 % verkstaden" på en ny elräkning
+    När Emil svarar att instruktionen gäller framöver
+    Så är version 2 aktiv med 70 % kostnad
+    Och finns version 1 kvar oförändrad
+
+  Scenario: Varje köp på en kreditkortsfaktura matchas för sig
+    Givet en mall för kortköp hos "Bensinmacken" och ingen mall för "Bokhandeln"
+    När en kreditkortsfaktura med ett köp hos vardera konteras
+    Så används mallen för köpet hos "Bensinmacken"
+    Och hittas ingen mall för köpet hos "Bokhandeln"
 
   Scenario: Kännetecknet skiljer två elräkningar från samma bolag
     Givet en mall för "Elbolaget AB" med anläggningsnumret "111"
