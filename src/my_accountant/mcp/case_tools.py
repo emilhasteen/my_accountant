@@ -193,8 +193,8 @@ class Draft(_Input):
     title: Text = Field(alias="titel")
     passages: list[Passage] = Field(alias="kallstycken", min_length=1)
     summary: str = Field("", alias="sammanfattning")
-    status: Status = CaseStatus.OPEN
-    kind: Kind = Field(CaseKind.OTHER, alias="typ")
+    status: Status = Field(CaseStatus.OPEN, json_schema_extra={"default": "öppet"})
+    kind: Kind = Field(CaseKind.OTHER, alias="typ", json_schema_extra={"default": "övrigt"})
     financial_year: Year | None = Field(None, alias="rakenskapsar")
     counterparty: Text | None = Field(None, alias="motpart")
     accounts: tuple[Account, ...] = Field((), alias="konton")
@@ -347,19 +347,28 @@ def _find(source: str, quote: str, field: str) -> Span | QuoteError:
     """The only place where ``quote`` stands, whatever blanks there are between the words.
 
     A quote does not begin or end inside a word or a number, so "500 kr" is not
-    found in "1500 kr".
+    found in "1500 kr" or "1 500 kr". Otherwise the amount of a case could be wrong.
     """
     pattern = r"\s+".join(re.escape(word) for word in quote.split())
     if re.match(r"\s*\w", quote):
         pattern = r"(?<!\w)" + pattern
     if re.search(r"\w\s*$", quote):
         pattern += r"(?!\w)"
+    if re.match(r"\s*\d", quote):
+        pattern = r"(?<!\d[.,])" + pattern
+    if re.match(r"\s*\d{3}(?!\d)", quote):
+        pattern = r"(?<!\d[ \u00a0\u202f])" + pattern
+    if re.search(r"\d\s*$", quote):
+        pattern += r"(?![.,]\d)"
+    if re.search(r"(?<!\d)\d{1,3}\s*$", quote):
+        pattern += r"(?![ \u00a0\u202f]\d{3}(?!\d))"
     # Looking ahead finds places that overlap, too.
     places = list(re.finditer(f"(?=({pattern}))", source))
     match places:
         case []:
             return QuoteError(
-                QuoteErrorCode.QUOTE_NOT_FOUND, f"citatet i {field} finns inte i texten"
+                QuoteErrorCode.QUOTE_NOT_FOUND,
+                f"citatet i {field} finns inte i texten, eller börjar eller slutar mitt i ett tal",
             )
         case [place]:
             return Span(place.start(1), place.end(1))
