@@ -15,7 +15,8 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 | belopp | `Money` | heltal i öre |
 | öre | `ore` | `Money.ore: int` |
 | räkenskapsår | `FinancialYear` | |
-| period | `Period` | månad eller kvartal |
+| period | `Period` | en kalendermånad; kvartal är en summering |
+| avvikande räkenskapsår | `YearDeviation` | `STARTED`, `CHANGED`, `CEASED` (BFL 3 kap. 3 §) |
 | låst period | `locked` | |
 | rättelse, rättelseverifikation | `correction`, `CorrectionVoucher` | pekar på originalet |
 | underlag | `SourceDocument` | faktura, kvitto, bankrad |

@@ -59,7 +59,9 @@ class Journal:
         original = voucher.corrects
         if all(entry.id != original for entry in self._entries):
             raise ValueError(f"{original} finns inte i journalen")
-        if voucher.kind == CorrectionKind.REVERSAL and any(
-            earlier.kind == CorrectionKind.REVERSAL for _, earlier in self._corrections(original)
-        ):
+        # Either mistake would count the same amount twice in the balances.
+        earlier = {correction.kind for _, correction in self._corrections(original)}
+        if voucher.kind in earlier:
             raise ValueError(f"{original} är redan rättad")
+        if voucher.kind == CorrectionKind.REPLACEMENT and CorrectionKind.REVERSAL not in earlier:
+            raise ValueError(f"{original} måste omvändas innan den ersätts")

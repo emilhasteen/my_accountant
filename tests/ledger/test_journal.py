@@ -77,6 +77,17 @@ def test_a_replacement_can_itself_be_corrected() -> None:
     assert set(journal.balances().values()) == {ZERO}
 
 
+def test_a_voucher_cannot_be_replaced_twice() -> None:
+    journal = Journal()
+    reversal, replacement = correct(journal.append(VOUCHER), ROWS, DETAILS)
+    journal.append(reversal)
+    journal.append(replacement)
+    before = list(journal)
+    with pytest.raises(ValueError):
+        journal.append(replacement)
+    assert list(journal) == before
+
+
 def test_a_correction_of_an_unknown_voucher_is_rejected() -> None:
     elsewhere = Journal().append(VOUCHER)
     journal = Journal()

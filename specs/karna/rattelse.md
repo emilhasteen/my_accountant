@@ -45,8 +45,8 @@ pekar på originalet. Ingen verifikation ändras eller tas bort.
   ombytt debet och kredit.
 - `correct(original, new_rows, details)` ger en omvändning plus en ny verifikation
   (`REPLACEMENT`). Obalanserade `new_rows` ger `ValueError`.
-- `append` ger `ValueError` om originalet inte finns i journalen eller om det redan har
-  en omvändning.
+- `append` ger `ValueError` om originalet inte finns i journalen, om det redan har en
+  rättelse av samma `kind`, eller om en `REPLACEMENT` kommer före omvändningen.
 
 ## Utanför
 
