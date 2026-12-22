@@ -7,7 +7,7 @@ beroenden: [api/grund]
   - src/my_accountant/mcp/server.py
   - src/my_accountant/mcp/read_tools.py
   - tests/mcp/test_read_tools.py
-kontext: [docs/arkitektur.md]
+kontext: [docs/arkitektur.md, docs/adr/0012-extern-inloggning.md]
 ensam: false
 ---
 
@@ -25,7 +25,13 @@ ett konto, balans- och resultaträkning, sök verifikationer.
 - Oåterkalleligt: inget. Verktygen läser bara.
 - Test: verktygen tar inget tenant-id; tenant kommer från sessionen.
 
+## Gränssnitt
+
+- Servern svarar på `/bolag/{tenant_id}/mcp`, en anslutning i Claude per bolag
+  (ADR 0012), och använder inloggning, roller och idempotens ur `api/grund`.
+- Varje svar anger bolagets namn, så att fel bolag syns direkt.
+
 ## Öppna frågor
 
-1. Hur väljer Emil tenant i en session? A) ett verktyg `byt_bolag` som sätter
-   sessionens tenant (rekommenderas), B) en MCP-server per tenant.
+1. Vilka verktyg behövs först? A) saldo, sök och visa verifikation (rekommenderas),
+   B) även balans- och resultaträkning.

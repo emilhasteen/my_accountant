@@ -71,3 +71,5 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 | organisationsnummer | `org_number` | valideras med python-stdnum |
 | personnummer | `personal_number` | |
 | tenant | `tenant` | ett bokföringsskyldigt subjekt |
+| medlem | `Member` | en användare med en roll hos en tenant |
+| ansvarig, läsare | `Role.MANAGER`, `Role.READER` | får skriva och godkänna, respektive bara läsa |

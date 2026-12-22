@@ -40,3 +40,4 @@ Ersätter: NNNN (om någon)
 | [0009](0009-fortnox-ar-master.md) | Fortnox är master, databasen är en kopia | accepterad |
 | [0010](0010-mallar-ur-instruktioner.md) | Mallar skapas också ur instruktioner | föreslagen |
 | [0011](0011-blankettkompetens-i-databasen.md) | Blankettkompetens växer fram i samtal och sparas i databasen | föreslagen |
+| [0012](0012-extern-inloggning.md) | Inloggning via en extern OAuth-tjänst, en anslutning per bolag | föreslagen |
