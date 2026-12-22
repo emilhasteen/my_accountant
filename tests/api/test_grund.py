@@ -18,7 +18,7 @@ import pytest
 import schemathesis
 from conftest import Database
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
-from fastapi import Depends
+from fastapi import APIRouter, Depends
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from hypothesis import HealthCheck, settings
@@ -131,6 +131,10 @@ def probe_router(gate: Gate) -> Any:
     @router.get("/skriver")
     def _(conn: InTransaction) -> None:
         CaseBank(conn).add_intake("Hej", "Emil")
+
+    @router.get("/delat-med-noll")
+    def _(conn: InTransaction) -> None:
+        conn.execute(text("SELECT 1 / 0"))
 
     @router.get("/bugg")
     def _() -> None:
@@ -458,7 +462,7 @@ def test_no_request_ends_in_a_server_error(ctx: Ctx) -> None:
 
     for result in schema.get_all_operations():
         operation = result.ok()
-        if operation.path.endswith(("/bugg", "/skriver")):
+        if operation.path.endswith(("/bugg", "/skriver", "/delat-med-noll")):
             continue
 
         @settings(max_examples=25, deadline=None, suppress_health_check=_ANY_HEALTH)
@@ -597,6 +601,16 @@ def test_a_reading_request_cannot_change_anything(ctx: Ctx) -> None:
     assert ctx.saved() == 0
 
 
+def test_an_unguarded_route_is_not_let_in(ctx: Ctx) -> None:
+    plain = APIRouter()
+    plain.add_api_route("/oskyddad", lambda: {})
+    nested = tenant_router("/api")
+    nested.include_router(plain)
+    for router in (plain, nested):
+        with pytest.raises(ValueError, match="oskyddad"):
+            create_app(_config(ctx), ctx.db.app, [router])
+
+
 def test_the_api_description_is_not_public(ctx: Ctx) -> None:
     assert ctx.client.get("/openapi.json").status_code == 404
 
@@ -697,7 +711,11 @@ def test_an_invalid_body_is_described_without_repeating_it(ctx: Ctx) -> None:
 
 def test_an_unexpected_error_only_shows_an_id(ctx: Ctx, caplog: pytest.LogCaptureFixture) -> None:
     ctx.gate.broken = True
-    for response in (ctx.write("k"), ctx.get(ctx.a, "prov/bugg")):
+    for response in (
+        ctx.write("k"),
+        ctx.get(ctx.a, "prov/bugg"),
+        ctx.get(ctx.a, "prov/delat-med-noll"),
+    ):
         assert response.status_code == 500
         assert response.headers["content-type"] == "application/problem+json"
         assert "hemlig" not in response.text
@@ -731,7 +749,7 @@ def test_roles_are_managed_from_the_command_line(
 ) -> None:
     url = ctx.db.owner.url.render_as_string(hide_password=False)
     monkeypatch.setenv("DATABASE_URL", url)
-    monkeypatch.setenv("AUTH_ISSUER", ISSUER)
+    monkeypatch.setenv("AUTH_ISSUER", f"{ISSUER} ")
     who = ["--tenant", str(ctx.b), "--subject", AUDITOR]
     token = ctx.login.token(ctx.b, AUDITOR)
 
