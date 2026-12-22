@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+from collections.abc import AsyncGenerator, Iterable
+from contextlib import asynccontextmanager
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, FastAPI
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, text
 
 from my_accountant.api import errors
 from my_accountant.api.access import (
@@ -21,6 +23,10 @@ from my_accountant.api.access import (
 )
 from my_accountant.api.config import Settings
 from my_accountant.api.tokens import TokenVerifier
+
+
+class UnsafeDatabase(RuntimeError):
+    """The database role of the API can do more than it may."""
 
 
 class Me(BaseModel):
@@ -40,7 +46,13 @@ def create() -> FastAPI:
 
 def create_app(settings: Settings, engine: Engine, routers: Iterable[APIRouter] = ()) -> FastAPI:
     """``engine`` logs in with the role ``app``. ``routers`` come from ``tenant_router``."""
-    app = FastAPI(title="my_accountant", docs_url=None, redoc_url=None)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        await run_in_threadpool(_refuse_powerful_role, engine)
+        yield
+
+    app = FastAPI(title="my_accountant", openapi_url=None, lifespan=lifespan)
     tokens = TokenVerifier(settings)
     app.state.access = Access(engine, tokens)
     errors.install(app)
@@ -56,6 +68,17 @@ def create_app(settings: Settings, engine: Engine, routers: Iterable[APIRouter] 
     for router in (_me, *routers):
         app.include_router(router)
     return app
+
+
+def _refuse_powerful_role(engine: Engine) -> None:
+    """Row level security only keeps companies apart for a role that cannot bypass it."""
+    query = text(
+        "SELECT rolsuper OR rolbypassrls OR has_table_privilege('members', 'INSERT')"
+        " FROM pg_roles WHERE rolname = current_user"
+    )
+    with engine.connect() as conn:
+        if conn.execute(query).scalar_one():
+            raise UnsafeDatabase("API:t ska logga in i databasen med rollen app, inte som ägare")
 
 
 _me = tenant_router("/api")

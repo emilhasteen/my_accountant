@@ -52,8 +52,10 @@ class Attempt:
                 "IDEMPOTENCY_KEY_INVALID",
                 f"{_HEADER} får ha högst 255 tecken, utan blanksteg och å, ä och ö",
             )
-        target = f"{request.method} {request.url.path}?{request.url.query}\n".encode()
-        return cls(issuer, subject, key, hashlib.sha256(target + body).hexdigest())
+        # As it was routed. ``request.url`` would make some different addresses alike.
+        query = request.scope["query_string"].decode("latin-1")
+        target = json.dumps([request.method, request.scope["path"], query]).encode()
+        return cls(issuer, subject, key, hashlib.sha256(target + b"\n" + body).hexdigest())
 
     def saved_answer(self, conn: Connection) -> Response | None:
         """The answer to an earlier copy of the request.

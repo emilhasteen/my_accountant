@@ -80,7 +80,11 @@ def _documented(
 
 
 def tenant_router(path: str) -> APIRouter:
-    """A router for endpoints below ``/bolag/{tenant_id}``, such as ``/api/arenden``."""
+    """A router for endpoints below ``/bolag/{tenant_id}``, such as ``/api/arenden``.
+
+    Only writing methods can change anything, and they must answer with JSON or
+    text, since the answer is saved. A ``GET`` reads in a read-only transaction.
+    """
     return APIRouter(
         prefix="/bolag/{tenant_id:uuid}" + path,
         route_class=_TenantRoute,
@@ -129,6 +133,7 @@ class _TenantRoute(APIRoute):
             request.state.member = member
             request.state.connection = conn
             if request.method not in idempotency.WRITING:
+                await run_in_threadpool(conn.execute, text("SET TRANSACTION READ ONLY"))
                 return await endpoint(request)
             if member.role is not Role.MANAGER:
                 raise ApiError(403, "READ_ONLY", "du kan läsa men inte ändra i det här bolaget")
@@ -149,8 +154,9 @@ def _member(conn: Connection, tenant_id: UUID, issuer: str, subject: str) -> Mem
         conn,
         text(
             "SELECT t.name, m.role FROM members AS m JOIN tenants AS t USING (tenant_id)"
-            " WHERE m.issuer = :issuer AND m.subject = :subject"
+            " WHERE m.tenant_id = :tenant_id AND m.issuer = :issuer AND m.subject = :subject"
         ),
+        tenant_id=tenant_id,
         issuer=issuer,
         subject=subject,
     )

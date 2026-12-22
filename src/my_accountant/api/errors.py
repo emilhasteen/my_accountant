@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from typing import cast
+from typing import Protocol, cast, runtime_checkable
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -80,21 +80,24 @@ def _invalid_request(request: Request, exc: Exception) -> JSONResponse:
 
 def _refused(request: Request, exc: Exception) -> JSONResponse:
     """What the core refuses, with every reason. Any other ``ValueError`` is a bug."""
-    reasons = getattr(exc, "errors", None)
+    reasons: object = getattr(exc, "errors", None) or (getattr(exc, "error", None),)
     if not isinstance(reasons, tuple):
         return _unexpected(request, exc)
-    errors = [
-        {"code": str(reason.code), "message": reason.message}
-        for reason in cast("tuple[_Reason, ...]", reasons)
-    ]
+    found = [r for r in cast("tuple[object, ...]", reasons) if isinstance(r, _Reason)]
+    if not found:
+        return _unexpected(request, exc)
+    errors = [{"code": str(reason.code), "message": reason.message} for reason in found]
     return problem(422, "REFUSED", str(exc), errors=errors)
 
 
-class _Reason:
-    """The shape of an error from the core, such as ``CaseError``."""
+@runtime_checkable
+class _Reason(Protocol):
+    """An error from the core, such as ``CaseError`` or ``PeriodError``."""
 
-    code: str
-    message: str
+    @property
+    def code(self) -> str: ...
+    @property
+    def message(self) -> str: ...
 
 
 def _missing(request: Request, exc: Exception) -> JSONResponse:
@@ -105,6 +108,8 @@ def _missing(request: Request, exc: Exception) -> JSONResponse:
 
 
 def _unstorable(request: Request, exc: Exception) -> JSONResponse:
+    # Only the kind of error, since its message can quote what was sent.
+    _log.warning("the database refused a value: %s", type(cast(DataError, exc).orig).__name__)
     return problem(422, "INVALID_REQUEST", "anropet har ett värde som inte går att spara")
 
 
