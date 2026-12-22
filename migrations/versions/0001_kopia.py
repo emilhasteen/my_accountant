@@ -63,7 +63,6 @@ def upgrade() -> None:
     tenant_table(
         "vouchers",
         sa.Column("id", sa.Uuid, nullable=False),
-        sa.Column("position", sa.BigInteger, sa.Identity(), nullable=False),
         sa.Column("year_start", sa.Date, nullable=False),
         sa.Column("series", sa.Text, nullable=False),
         sa.Column("number", sa.Integer, nullable=False),
@@ -118,9 +117,6 @@ def upgrade() -> None:
         sa.Column("series", sa.Text, nullable=False),
         sa.Column("number", sa.Integer, nullable=False),
         sa.Column("confirmed_at", sa.DateTime(timezone=True), nullable=False),
-        # The newest removal of the same number when the receipt came. Versions up
-        # to it belong to an earlier voucher, if Fortnox gives a number out again.
-        sa.Column("removed_through", sa.BigInteger, nullable=False),
         sa.PrimaryKeyConstraint("tenant_id", "outbox_id"),
         sa.ForeignKeyConstraint(["tenant_id", "outbox_id"], ["outbox.tenant_id", "outbox.id"]),
         app=ADD,

@@ -72,20 +72,12 @@ class Outbox:
             " JOIN outbox other ON other.booking_date BETWEEN y.start_date AND y.end_date"
             " JOIN outbox_receipts r ON r.outbox_id = other.id"
             " WHERE o.id = :id AND r.series = :series AND r.number = :number"
-            # The number is free again if the other voucher was removed in Fortnox.
-            " AND (EXISTS (SELECT FROM current_vouchers v WHERE v.year_start = y.start_date"
-            " AND v.series = r.series AND v.number = r.number)"
-            " OR NOT EXISTS (SELECT FROM vouchers v WHERE v.removed AND v.series = r.series"
-            " AND v.number = r.number AND v.position > r.removed_through))"
         )
         if self._conn.execute(taken, params).first():
             raise ValueError(f"{number} tillhör redan en verifikation i kön samma räkenskapsår")
         receipt = text(
-            "INSERT INTO outbox_receipts"
-            " (outbox_id, series, number, confirmed_at, removed_through)"
-            " SELECT id, :series, :number, now(), coalesce((SELECT max(v.position)"
-            " FROM vouchers v WHERE v.removed AND v.series = :series AND v.number = :number), 0)"
-            " FROM outbox WHERE id = :id"
+            "INSERT INTO outbox_receipts (outbox_id, series, number, confirmed_at)"
+            " SELECT id, :series, :number, now() FROM outbox WHERE id = :id"
         )
         try:
             with self._conn.begin_nested():
@@ -107,7 +99,6 @@ class Outbox:
             " WHERE NOT EXISTS (SELECT FROM vouchers v JOIN financial_years y"
             " ON y.start_date = v.year_start"
             " WHERE NOT v.removed AND v.series = r.series AND v.number = r.number"
-            " AND v.position > r.removed_through"
             " AND o.booking_date BETWEEN y.start_date AND y.end_date)"
             " ORDER BY o.position"
         )
