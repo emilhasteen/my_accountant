@@ -5,9 +5,10 @@ status: utkast
 beroenden: [data/schema, karna/verifikation, karna/mallkontering]
 äger:
   - src/my_accountant/memory/templates.py
+  - migrations/versions/*_mallar.py
   - tests/memory/test_templates.py
 kontext: [docs/adr/0007-minne-per-tenant.md, docs/ordlista.md]
-ensam: false
+ensam: true
 ---
 
 # Bokföringsmallar
@@ -56,8 +57,9 @@ och verifikationerna som mallarna lär av läses ur appens kopia.
 - `learn(event) -> TemplateSuggestion | None`: en instruktion eller ett godkännande
   kan ge ett förslag på ny mall eller ny version. Jämförelsen är vanlig kod, ingen LLM.
   Den räknar på verifikationerna så som de står i Fortnox. Har Emil ändrat eller rättat
-  konteringen där är det den som gäller, inte appens ursprungliga förslag.
-- Tabellerna ägs av `data/schema` och ligger bakom RLS.
+  konteringen där är det den som gäller, inte appens ursprungliga förslag. Motparten
+  tas från det godkända förslaget när den saknas i kopian.
+- Tabellerna ligger bakom RLS och skapas med `tenant_table` ur `data/schema`.
 
 ## Utanför
 
