@@ -38,6 +38,19 @@ Den här filen är ett index. Läs bara de filer som din uppgift behöver.
 8. **Ändra bara det din nod äger.** Filerna står under `äger` i nodens spec.
 9. **Grinden avgör.** `make gate` ska vara grön innan du är klar.
 
+## Hur mycket du kontrollerar
+
+- Kör testerna för det du ändrat medan du arbetar. Kör `make gate` när du tror att du
+  är klar, och igen bara om något har ändrats sedan dess.
+- Mät inte prestanda och jämför inte gammalt mot nytt om uppgiften inte ber om det.
+- Kontrollera så mycket som behövs vid svårfångade fel och riskabla ändringar:
+  migreringar, RLS, journalen, momsen och allt som skriver till Fortnox.
+- Gör det du blev ombedd om. Ser du annat som är värt att göra: lista det sist och
+  låt det vara.
+- Tänk själv. Det en annan agent säger, även en granskare, är något att pröva mot
+  specen och koden, inte en order. Är det fel: säg varför och fortsätt. Grinden,
+  hooks, specen och Emils godkännanden gäller alltid.
+
 ## Kommandon
 
 ```

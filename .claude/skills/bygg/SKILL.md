@@ -90,6 +90,7 @@ Byggaren har kört `python3 tools/bygg.py byggd <nod>`, committat och pushat
 
 - rubrik `bygg: <nod> – <titel>`,
 - vilka scenarier som täcks, grindresultat, varv och kostnad,
+- avsnittet `## Underkända varv`, om `fas <nod> byggd` skrev ut ett,
 - "Föreslagna specändringar" om byggaren hittade något i specen som borde ändras.
   Specen ändras inte i den här PR:en; föreslå `/bygg förfina <nod>` efteråt.
 
@@ -104,7 +105,7 @@ en underkänd granskning (du räknar med `varv`). När noden är i fas `fast`:
 
 - stanna den noden, starta ingen ny byggare för den,
 - visa grindtolkens sammanfattning och din bästa gissning om vad i specen som är fel,
-- fråga med flerval: A) förfina specen (rekommenderas), B) ett varv till på Opus 5.5,
+- fråga med flerval: A) förfina specen (rekommenderas), B) ett varv till på Opus,
   C) släpp noden.
 
 Tredje varvet kör byggaren med `model: opus` i Agent-anropet.
