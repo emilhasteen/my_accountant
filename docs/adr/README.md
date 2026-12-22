@@ -39,3 +39,4 @@ Ersätter: NNNN (om någon)
 | [0008](0008-egen-postgres-i-sverige.md) | Egen Postgres i Sverige | accepterad |
 | [0009](0009-fortnox-ar-master.md) | Fortnox är master, databasen är en kopia | accepterad |
 | [0010](0010-mallar-ur-instruktioner.md) | Mallar skapas också ur instruktioner | föreslagen |
+| [0011](0011-blankettkompetens-i-databasen.md) | Blankettkompetens växer fram i samtal och sparas i databasen | föreslagen |

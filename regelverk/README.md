@@ -14,6 +14,9 @@ Den här filen är startpunkten. De detaljerade filerna skrivs av noderna under
 | `bas/` | BAS-kontoplanen som data | `regelverk/bas` |
 | `foretagsprofil.md` | vad en företagsprofil innehåller (mall, inte kunddata) | `regelverk/foretagsprofil` |
 
+Hur deklarationsblanketter fylls i ligger inte här utan i databasen
+([ADR 0011](../docs/adr/0011-blankettkompetens-i-databasen.md)).
+
 ## Domänkrav som formar arkitekturen
 
 Källa: designdokumentet. Lagkraven blir konfiguration per tenant och invarianter
