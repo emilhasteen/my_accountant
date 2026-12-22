@@ -1,7 +1,7 @@
 ---
 id: mcp/server
 titel: MCP-servern som Claude ansluter till, en adress per bolag
-status: klar för bygg
+status: byggd
 beroenden: [api/grund]
 äger:
   - src/my_accountant/mcp/__init__.py
