@@ -37,9 +37,13 @@ class Money:
         return cls(int(value.quantize(_ORE, rounding=rounding).scaleb(2)))
 
     def __add__(self, other: Money) -> Money:
+        if not isinstance(other, Money):  # pyright: ignore[reportUnnecessaryIsInstance]
+            return NotImplemented
         return Money(self.ore + other.ore)
 
     def __sub__(self, other: Money) -> Money:
+        if not isinstance(other, Money):  # pyright: ignore[reportUnnecessaryIsInstance]
+            return NotImplemented
         return Money(self.ore - other.ore)
 
     def __neg__(self) -> Money:
