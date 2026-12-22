@@ -1,7 +1,7 @@
 ---
 id: karna/pengar
 titel: Belopp som heltal i öre
-status: klar för bygg
+status: byggd
 beroenden: []
 äger:
   - src/my_accountant/__init__.py
