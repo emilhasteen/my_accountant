@@ -42,7 +42,7 @@ def draft_with(*rows: VoucherRow) -> VoucherDraft:
         event_date=date(2026, 3, 14),
         booking_date=date(2026, 3, 14),
         description="Kontorsmaterial",
-        counterparty=None,
+        counterparty="Pappershandeln AB",
         source_document_ids=("U-1",),
         rows=rows,
     )
@@ -67,6 +67,7 @@ def codes_of(draft: VoucherDraft) -> list[str]:
 @dataclass
 class Ctx:
     source_id: str = ""
+    counterparty: str = ""
     draft: VoucherDraft = BALANCED
     result: Voucher | list[VoucherError] = field(default_factory=lambda: [])
 
@@ -79,6 +80,11 @@ def ctx() -> Ctx:
 @given(parsers.parse('ett underlag med id "{source_id}"'))
 def _(ctx: Ctx, source_id: str) -> None:
     ctx.source_id = source_id
+
+
+@given(parsers.parse('motparten "{name}"'))
+def _(ctx: Ctx, name: str) -> None:
+    ctx.counterparty = name
 
 
 @given(parsers.parse('ett utkast "{description}" daterat "{day}" med raderna'))
@@ -95,7 +101,7 @@ def _(ctx: Ctx, description: str, day: str, datatable: list[list[str]]) -> None:
         event_date=date.fromisoformat(day),
         booking_date=date.fromisoformat(day),
         description=description,
-        counterparty=None,
+        counterparty=ctx.counterparty,
         source_document_ids=(ctx.source_id,),
         rows=tuple(rows),
     )
@@ -104,6 +110,21 @@ def _(ctx: Ctx, description: str, day: str, datatable: list[list[str]]) -> None:
 @given("ett balanserat utkast utan beskrivning")
 def _(ctx: Ctx) -> None:
     ctx.draft = replace(BALANCED, description="")
+
+
+@given("ett balanserat utkast utan motpart")
+def _(ctx: Ctx) -> None:
+    ctx.draft = replace(BALANCED, counterparty=None)
+
+
+@given(parsers.parse('ett balanserat utkast utan motpart med skälet "{reason}"'))
+def _(ctx: Ctx, reason: str) -> None:
+    ctx.draft = replace(BALANCED, counterparty=None, counterparty_omitted_reason=reason)
+
+
+@given("ett balanserat utkast med en extra rad utan belopp")
+def _(ctx: Ctx) -> None:
+    ctx.draft = replace(BALANCED, rows=(*BALANCED.rows, debit(0)))
 
 
 @given("ett balanserat utkast utan underlag")
@@ -128,7 +149,9 @@ def _(ctx: Ctx) -> None:
     assert ctx.result.rows == ctx.draft.rows
     assert ctx.result.description == ctx.draft.description
     assert ctx.result.event_date == ctx.draft.event_date
-    assert ctx.result.source_document_ids == (ctx.source_id,)
+    assert ctx.result.counterparty == ctx.draft.counterparty
+    assert ctx.result.counterparty_omitted_reason == ctx.draft.counterparty_omitted_reason
+    assert ctx.result.source_document_ids == ctx.draft.source_document_ids == (ctx.source_id,)
 
 
 @then(parsers.parse('underkänns det med felet "{code}" och meddelandet "{message}"'))
@@ -197,12 +220,13 @@ def test_a_negative_amount_is_rejected() -> None:
     assert codes_of(draft_with(debit(-100), credit(-100))) == ["NEGATIVE_AMOUNT"] * 2
 
 
-def test_a_row_without_an_amount_is_rejected() -> None:
-    assert codes_of(draft_with(debit(100), credit(100), debit(0))) == ["ZERO_ROW"]
-
-
 def test_blank_text_does_not_count_as_a_description() -> None:
     assert codes_of(replace(BALANCED, description="  ")) == ["MISSING_DESCRIPTION"]
+
+
+def test_blank_text_does_not_count_as_a_counterparty_or_a_reason() -> None:
+    draft = replace(BALANCED, counterparty=" ", counterparty_omitted_reason=" ")
+    assert codes_of(draft) == ["MISSING_COUNTERPARTY"]
 
 
 def test_all_errors_are_reported_at_once() -> None:
@@ -219,7 +243,7 @@ def test_an_invalid_voucher_cannot_be_constructed() -> None:
             event_date=date(2026, 3, 14),
             booking_date=date(2026, 3, 14),
             description="Kontorsmaterial",
-            counterparty=None,
+            counterparty="Pappershandeln AB",
             source_document_ids=("U-1",),
             rows=(debit(100), credit(50)),
         )
