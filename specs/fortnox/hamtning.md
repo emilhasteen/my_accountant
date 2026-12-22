@@ -35,3 +35,5 @@ eller direkt i Fortnox. Fortnox är master, så hämtningen skriver aldrig dit.
    underlag (rekommenderas), B) även kunder, leverantörer och fakturor från början.
 4. En verifikation har försvunnit i Fortnox. A) den markeras som borttagen i kopian
    och du får veta det (rekommenderas), B) den tas bort utan besked.
+5. Ingående balanser behövs för rätt saldo på balanskonton. A) hämta dem per konto och
+   räkenskapsår från Fortnox (rekommenderas), B) räkna fram dem ur tidigare år.
