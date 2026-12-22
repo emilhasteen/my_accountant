@@ -1,7 +1,7 @@
 ---
 id: karna/rattelse
 titel: Rättelse genom ny verifikation
-status: klar för bygg
+status: byggd
 beroenden: [karna/verifikation]
 äger:
   - src/my_accountant/ledger/correction.py
