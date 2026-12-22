@@ -1,7 +1,7 @@
 ---
 id: data/schema
 titel: Postgres med RLS, kopia av Fortnox och kö dit
-status: klar för bygg
+status: byggd
 beroenden: [karna/rattelse, karna/perioder]
 äger:
   - src/my_accountant/db/**
