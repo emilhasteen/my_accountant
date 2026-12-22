@@ -69,6 +69,18 @@ def draft(start: str, end: str | None = None, **fields: Any) -> dict[str, Any]:
     return {"titel": "Ett ärende", "kallstycken": [passage], **fields}
 
 
+def parameters(schema: Any) -> Iterator[str]:
+    """The name of every parameter, at any depth."""
+    if isinstance(schema, dict):
+        for key, value in cast("dict[str, Any]", schema).items():
+            if key == "properties":
+                yield from value
+            yield from parameters(value)
+    elif isinstance(schema, list):
+        for value in cast("list[Any]", schema):
+            yield from parameters(value)
+
+
 @pytest.fixture(scope="module")
 def server(db: Database, login_service: Login) -> Iterator[Server]:
     with running(db, login_service) as server:
@@ -216,7 +228,7 @@ def _(ctx: Ctx) -> None:
 
 @then("har inget verktyg en parameter för tenant")
 def _(ctx: Ctx) -> None:
-    names = {name for tool in ctx.tools for name in tool.input_schema["properties"]}
+    names = [name for tool in ctx.tools for name in parameters(tool.input_schema)]
     assert not [name for name in names if "tenant" in name or "bolag" in name]
 
 
@@ -294,6 +306,8 @@ def test_everything_about_a_case_can_be_read_back(ctx: Ctx) -> None:
     [
         ("Ett  kvitto\n saknas nu.", "Ett kvitto saknas", None, "Ett  kvitto\n saknas"),
         ("a b. c d. e", "a b", "b. c d.", "a b. c d."),
+        ("Den 12 kom 1 500 kr. Ja", "1 500 kr", None, "1 500 kr"),
+        ("Konto 2440: 500 kr, 7 st", "500 kr", None, "500 kr"),
         ("Belopp (12*3) + 5", "(12*3)", None, "(12*3)"),
         ("Kvittot saknas. Ett Kvitto finns", "Kvitto", None, "Kvitto"),
     ],
@@ -311,6 +325,10 @@ def test_a_quote_finds_its_passage(
         ("Först detta. Sedan detta.", "Sedan", "Först", "QUOTE_NOT_FOUND"),
         ("a b c", "a b c", "b", "QUOTE_NOT_FOUND"),
         ("Det kostar 1500 kr", "500 kr", None, "QUOTE_NOT_FOUND"),
+        ("Det kostar 1 500 kr", "500 kr", None, "QUOTE_NOT_FOUND"),
+        ("Det kostar 12,50 kr", "50 kr", None, "QUOTE_NOT_FOUND"),
+        ("Det kostar 1 500 kr", "Det kostar 1", None, "QUOTE_NOT_FOUND"),
+        ("Det kostar 12,50 kr", "Det kostar 12", None, "QUOTE_NOT_FOUND"),
         ("ja ja ja", "ja ja", None, "QUOTE_AMBIGUOUS"),
         ("Ett saknas. Två saknas.", "Ett", "saknas.", "QUOTE_AMBIGUOUS"),
     ],
@@ -425,19 +443,17 @@ def test_a_reader_can_read_but_not_change(ctx: Ctx) -> None:
     assert caught.value.problem["code"] == "READ_ONLY"
 
 
+def test_the_default_values_that_claude_sees_are_accepted(ctx: Ctx) -> None:
+    [tool] = [tool for tool in ctx.claude.tools() if tool.name == "dela_upp"]
+    fields = tool.input_schema["$defs"]["Draft"]["properties"]
+    defaults = {name: value["default"] for name, value in fields.items() if "default" in value}
+    shown = ctx.show(ctx.case(**defaults))
+    assert {name: shown[name] for name in defaults} == defaults
+    assert (defaults["status"], defaults["typ"]) == ("öppet", "övrigt")
+
+
 def test_claude_accepts_the_names_of_the_parameters(ctx: Ctx) -> None:
     """The Claude API refuses tools with å, ä or ö in the name of a parameter."""
-
-    def names(schema: Any) -> Iterator[str]:
-        if isinstance(schema, dict):
-            for key, value in cast("dict[str, Any]", schema).items():
-                if key == "properties":
-                    yield from value
-                yield from names(value)
-        elif isinstance(schema, list):
-            for value in cast("list[Any]", schema):
-                yield from names(value)
-
     for tool in ctx.claude.tools():
-        for name in [tool.name, *names(tool.input_schema)]:
+        for name in [tool.name, *parameters(tool.input_schema)]:
             assert re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", name)
