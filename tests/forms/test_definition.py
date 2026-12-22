@@ -694,9 +694,10 @@ def test_rules_with_the_same_text_give_the_same_result() -> None:
         for a, b, c in product(atoms, repeat=3)
         for operation in (Sum, Product, Min, Max)
     ]
-    results: dict[str, Decimal] = {}
+    results: dict[str, Decimal | set[FormErrorCode]] = {}
     for rule in [*atoms, *small, *triples, *pairs(small, atoms), *pairs(atoms, small)]:
-        result = value_of(rule, inputs)
+        outcome = evaluate(rule, inputs)
+        result = codes(outcome) if isinstance(outcome, list) else outcome
         assert results.setdefault(describe(rule), result) == result, describe(rule)
 
 
