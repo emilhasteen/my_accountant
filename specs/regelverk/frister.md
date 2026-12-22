@@ -59,7 +59,8 @@ Ett AB:s frister vid elektronisk inlämning beror på när beskattningsåret gå
 | 30 juni | 17 januari | 15 januari |
 | 31 augusti | 12 april | 1 april |
 
-Går räkenskapsåret ut en annan dag bestäms beskattningsårets slut av SFL 3 kap. 4 §.
+Går beskattningsåret ut en annan dag gäller raden för nästa datum i tabellen, även
+för preliminärskatten (SFL 3 kap. 5 §).
 Preliminärskatten betalas från beskattningsårets andra månad till och med månaden
 efter dess utgång.
 
