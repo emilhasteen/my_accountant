@@ -1,7 +1,7 @@
 ---
 id: minne/arenden
 titel: Ärendebank för utestående frågor per bolag
-status: utkast
+status: klar för bygg
 beroenden: [data/schema]
 äger:
   - src/my_accountant/memory/cases.py
@@ -17,8 +17,8 @@ ensam: false
 Ett ärende är något som Emil behöver reda ut eller göra klart, till exempel en
 oförklarad post från förra årets bokslut. Banken sparar ärendena med metadata i
 databasen, så att de går att hitta med en vag fråga och arbeta vidare med mellan
-sessioner. Den inklistrade texten sparas ordagrant, och varje ärende pekar på
-stycket det kommer från.
+sessioner. Källtexten sparas ordagrant, och varje ärende pekar på stycket det kommer
+från. Kommer innehållet från en fil sparas den tolkade texten, inte filen.
 
 ## Checklista
 
@@ -29,8 +29,7 @@ stycket det kommer från.
 - Lagregler: uppgifter som behövs för att följa och förstå hur en bokföringspost har
   behandlats är räkenskapsinformation (BFL 1 kap. 2 § 9 c) och ska bevaras till och
   med sjunde året efter kalenderåret då räkenskapsåret avslutades (BFL 7 kap. 2 §).
-  Därför kan ärenden stängas men inte raderas.
-  `Att verifiera:` när en arbetsanteckning i ett ärende räknas dit.
+  En anteckning i ett ärende kan höra dit. Därför kan ärenden stängas men aldrig raderas.
 - Oåterkalleligt: inget. Alla ändringar sparas som händelser, och ett stängt ärende
   kan öppnas igen.
 - Test: scenarierna plus invarianter: råtexten är oförändrad efter varje operation,
@@ -39,10 +38,13 @@ stycket det kommer från.
 
 ## Gränssnitt
 
-- `CaseIntake`: en inklistrad text, ordagrant, med tidpunkt och vem som klistrade in.
+- `CaseIntake`: källtexten, ordagrant, med tidpunkt, vem som lade in den, `kind`
+  (`PASTED` eller `FILE`) och för filer `source_name`, filens namn. För en fil är texten
+  det som Claude har tolkat ur den.
 - `Case`: `number` (löpnummer per bolag), `title`, `summary`, `status`, `kind`,
   `financial_year`, `counterparty`, `accounts`, `amounts` (öre), `voucher_refs`,
-  `tags`, `next_step` och `source_spans` (positioner i råtexten).
+  `tags`, `next_step`, `related` (nummer på andra ärenden i samma bolag) och
+  `source_spans` (positioner i råtexten).
 - `status`: `OPEN` (öppet), `WAITING` (väntar på någon annan), `CLOSED` (klart).
 - `kind`: `UNEXPLAINED_ITEM` (oklar post), `MISSING_DOCUMENT` (underlag saknas),
   `CORRECTION` (ska rättas), `QUESTION` (fråga till revisor eller myndighet),
@@ -64,11 +66,10 @@ stycket det kommer från.
 ## Utanför
 
 - Att dela upp texten i ärenden. Det gör Claude via `mcp/arenden`.
+- Att spara originalfiler. Underlag som ska arkiveras hör till bokföringen, och
+  ärendebanken är inget arkiv för dem.
+- Att kontrollera att en fil har tolkats rätt. `NOT_IN_SOURCE` jämför bara med den
+  tolkade texten.
 - Sökning med embeddings (`minne/liknande-verifikationer`).
 - Återkommande skyldigheter med frist, som momsdeklarationer. De är inte ärenden.
 - Bokföring. Ett ärende ändrar aldrig journalen.
-
-## Öppna frågor
-
-1. Vad ska du kunna lägga in? A) bara text som du klistrar in (rekommenderas, minst
-   att bygga), B) A plus filer som PDF, Excel och mejl, som bilaga till ärendet.

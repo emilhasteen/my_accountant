@@ -1,5 +1,4 @@
 # language: sv
-# Utkast. Kompletteras när de öppna frågorna är besvarade.
 Egenskap: Ärenden sparas med metadata och går att hitta igen
 
   Bakgrund:
@@ -40,3 +39,14 @@ Egenskap: Ärenden sparas med metadata och går att hitta igen
     Givet ett ärende för den första meningen
     När tenant B söker efter "Kontorsbolaget"
     Så får den inga träffar
+
+  Scenario: Text tolkad ur en fil anger filens namn men inte filen
+    Givet text som är tolkad ur filen "reskontra.xlsx"
+    När texten sparas och delas upp
+    Så visar varje ärende att källan är "reskontra.xlsx"
+    Och finns ingen kopia av filen i ärendebanken
+
+  Scenario: Ärenden kan peka på varandra
+    Givet två ärenden för tenant A
+    När det första kopplas till det andra
+    Så visar båda ärendena kopplingen
