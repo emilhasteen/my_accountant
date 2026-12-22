@@ -39,7 +39,13 @@ class FieldKey:
         if part := _FORM_PART.fullmatch(form):
             form = part.group(1)
         # "1.6 a" is the point 1.6a; a field without a number has a hyphenated name.
-        lettered = len(words) == 2 and words[0][-1].isdigit() and len(words[1]) == 1
+        lettered = (
+            len(words) == 2 and words[0][-1].isdigit() and len(words[1]) == 1 and words[1].isalpha()
+        )
+        # Joining a number to a numbered field would name another, real field.
+        numbered = any(c.isdigit() for c in words[0])
+        if numbered and any(word[0].isdigit() for word in words[1:]):
+            raise ValueError(f"not a field: {self.field!r} has a number after a numbered field")
         object.__setattr__(self, "form", form)
         object.__setattr__(self, "field", ("" if lettered else "-").join(words))
 
@@ -230,6 +236,10 @@ Rule = (
 )
 
 
+# The finished value of a field: a whole number of the field's unit.
+FieldValue = Decimal
+
+
 @dataclass(frozen=True, slots=True)
 class Inputs:
     """Everything a rule may read. Accounts that are absent have no balance."""
@@ -239,8 +249,8 @@ class Inputs:
     balances: Mapping[AccountNumber, Balance] = field(default_factory=lambda: {})
     parameters: Mapping[str, Decimal] = field(default_factory=lambda: {})
     answers: Mapping[str, Decimal] = field(default_factory=lambda: {})
-    # A normal tax year, so that examples need not say it. A filled form must set it.
-    year_months: int = 12
+    # Never assumed: a short or extended tax year would silently give the wrong amount.
+    year_months: int | None = None
 
 
 def walk(rule: Rule) -> Iterator[Rule]:
@@ -330,6 +340,8 @@ def _value(rule: Rule, inputs: Inputs) -> Fraction:
                 raise _missing(rule)
             return Fraction(inputs.answers[rule.name])
         case YearMonths():
+            if inputs.year_months is None:
+                raise _missing(rule)
             return Fraction(inputs.year_months)
         case Constant():
             return Fraction(rule.value)
@@ -355,10 +367,10 @@ def _value(rule: Rule, inputs: Inputs) -> Fraction:
             return _value(chosen, inputs)
 
 
-def evaluate(rule: Rule, inputs: Inputs) -> Decimal | list[FormError]:
+def evaluate(rule: Rule, inputs: Inputs) -> FieldValue | list[FormError]:
     """The whole number of the field's unit that the rule gives, or why it gives none."""
     try:
-        return Decimal(math.trunc(_value(rule, inputs)))
+        return FieldValue(math.trunc(_value(rule, inputs)))
     except _Failed as failed:
         return failed.errors
 

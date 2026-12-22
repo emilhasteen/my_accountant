@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -73,6 +73,11 @@ def _span(valid_from: TaxPeriod | int, valid_to: TaxPeriod | int | None) -> _Spa
 def _common(a: _Span, b: _Span) -> _Span | None:
     first, last = max(a[0], b[0]), min(a[1], b[1])
     return (first, last) if first <= last else None
+
+
+def _period(ordinal: int) -> TaxPeriod:
+    year, index = divmod(ordinal, 4)
+    return TaxPeriod(year, index + 1)
 
 
 def _covers(spans: Iterable[_Span], wanted: _Span) -> bool:
@@ -247,6 +252,20 @@ def _closes_a_cycle(definition: FieldDefinition, archive: Archive) -> bool:
     return False
 
 
+def _first_conflict(parameters: Iterable[TaxParameter], wanted: _Span) -> TaxPeriod | None:
+    """The first wanted period in which one parameter has two different values."""
+    spans = [(_span(p.valid_from, p.valid_to), p.value) for p in parameters]
+    clashes: list[int] = []
+    for number, (span, value) in enumerate(spans):
+        for other_span, other_value in spans[number + 1 :]:
+            both = _common(span, other_span)
+            if value == other_value or both is None:
+                continue
+            if clash := _common(both, wanted):
+                clashes.append(clash[0])
+    return _period(min(clashes)) if clashes else None
+
+
 def _check_examples(definition: FieldDefinition, rule: Rule) -> list[FormError]:
     if not definition.examples:
         return [
@@ -256,7 +275,11 @@ def _check_examples(definition: FieldDefinition, rule: Rule) -> list[FormError]:
         ]
     errors: list[FormError] = []
     for number, example in enumerate(definition.examples, start=1):
-        result = evaluate(rule, example.inputs)
+        inputs = example.inputs
+        if inputs.year_months is None:
+            # Only an example may leave the months out: it then shows a normal tax year.
+            inputs = replace(inputs, year_months=12)
+        result = evaluate(rule, inputs)
         if result == example.expected:
             continue
         if isinstance(result, Decimal):
@@ -299,11 +322,16 @@ def check(definition: FieldDefinition, archive: Archive) -> list[FormError]:
         if not archive.has_in_index(other):
             error(FormErrorCode.UNKNOWN_FIELD, f"{other} finns inte i blankettens index")
     for name in dict.fromkeys(n.name for n in walk(rule) if isinstance(n, Parameter)):
-        spans = [_span(p.valid_from, p.valid_to) for p in archive.parameters if p.name == name]
-        if not _covers(spans, span):
+        named = [p for p in archive.parameters if p.name == name]
+        if not _covers((_span(p.valid_from, p.valid_to) for p in named), span):
             error(
                 FormErrorCode.UNKNOWN_PARAMETER,
                 f"parametern {name} saknas för en period då fältet gäller",
+            )
+        if clash := _first_conflict(named, span):
+            error(
+                FormErrorCode.UNKNOWN_PARAMETER,
+                f"parametern {name} har värden som krockar från {clash}, inget väljs",
             )
     if _closes_a_cycle(definition, archive):
         error(FormErrorCode.CYCLE, "fältet beror på sig självt inom samma år")
