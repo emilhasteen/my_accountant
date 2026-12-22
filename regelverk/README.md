@@ -12,8 +12,10 @@ Den här filen är startpunkten. De detaljerade filerna skrivs av noderna under
 | `moms.md` | momssatser, momsperioder, omvänd skattskyldighet | `regelverk/moms` |
 | `frister.md` | frister för moms, arbetsgivardeklaration, preliminärskatt, bokslut och inkomstdeklaration | `regelverk/frister` |
 | `bas/` | BAS-kontoplanen som data | `regelverk/bas` |
-| `blanketter/` | hur varje fält på deklarationsblanketterna fylls i, som data | `regelverk/blanketter`, `regelverk/ink2` |
 | `foretagsprofil.md` | vad en företagsprofil innehåller (mall, inte kunddata) | `regelverk/foretagsprofil` |
+
+Hur deklarationsblanketter fylls i ligger inte här utan i databasen
+([ADR 0011](../docs/adr/0011-blankettkompetens-i-databasen.md)).
 
 ## Domänkrav som formar arkitekturen
 

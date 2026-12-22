@@ -55,7 +55,8 @@ och en verifikation som kärnan har validerat och Emil godkänt köas till Fortn
 En tenant är ett bokföringsskyldigt subjekt (ett AB eller en enskild firma).
 Varje tenant har räkenskapsår, och varje räkenskapsår har egen bokföringsmetod,
 momsperiod och regelpaketsversion. En användare kan ha roller i flera tenants.
-Företagsprofiler är körtidsdata i databasen, aldrig filer i repot.
+Företagsprofiler är körtidsdata i databasen, aldrig filer i repot. Kompetensen om
+blanketter är gemensam för alla tenants ([ADR 0011](adr/0011-blankettkompetens-i-databasen.md)).
 
 ## Modeller i appen
 

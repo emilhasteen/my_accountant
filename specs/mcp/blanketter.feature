@@ -1,5 +1,4 @@
 # language: sv
-# Utkast.
 Egenskap: Emil frågar om fält och fyller i blanketter via Claude
 
   Bakgrund:
@@ -24,6 +23,17 @@ Egenskap: Emil frågar om fält och fyller i blanketter via Claude
     När Emil svarar 5000 kr på "ink2 3.1"
     Så avvisas svaret
     Och svaret säger att beloppet kommer från bokföringen
+
+  Scenario: Det Emil inte kan svara på blir ett ärende
+    Givet att "ink2 4.3c" saknar svar
+    När Emil säger att svaret får vänta
+    Så skapas ett ärende med taggen "ink2 4.3c" och räkenskapsåret
+
+  Scenario: Kompetens som saknas går att bygga upp på en gång
+    Givet att "ink2 4.8a" inte är definierat i arkivet
+    När Emil frågar om "ink2 4.8a"
+    Så säger svaret att definitionen saknas
+    Och inget belopp visas
 
   Scenario: Öppna ärenden om fältet visas
     Givet ett öppet ärende med taggen "ink2 4.3c"

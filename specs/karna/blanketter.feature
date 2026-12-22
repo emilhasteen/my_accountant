@@ -1,6 +1,8 @@
 # language: sv
-# Utkast.
 Egenskap: Kärnan fyller i INK2 ur bokföringen och visar hur
+
+  Bakgrund:
+    Givet ett arkiv med definitioner för de fält på INK2 som scenariot nämner
 
   # SKV 294, punkt 1.1 och 1.2
   Abstrakt Scenario: Resultatet förs till sidan 1
@@ -29,8 +31,8 @@ Egenskap: Kärnan fyller i INK2 ur bokföringen och visar hur
 
   # SKV 294, punkt 4.6 d
   Scenario: Återföring av en periodiseringsfond från 2020 räknas upp
-    Givet en periodiseringsfond på 100000 kr avsatt för räkenskapsåret 2020
-    När hela fonden återförs räkenskapsåret 2026
+    Givet svaret att 100000 kr avsatt räkenskapsåret 2020 återförs räkenskapsåret 2026
+    När blanketten fylls i
     Så är "ink2 4.6d" 4000
 
   # SKV 294, exemplet Restvärdesavskrivning
@@ -40,6 +42,16 @@ Egenskap: Kärnan fyller i INK2 ur bokföringen och visar hur
     När blanketten fylls i
     Så är "ink2 4.9" plus 50000 och minus 25000
     Och "ink2 4.19" är 50000
+
+  Scenario: Kompetens som saknas i arkivet syns
+    Givet att "ink2 4.8a" inte är definierat i arkivet
+    När blanketten fylls i
+    Så har "ink2 4.8a" statusen "NOT_DEFINED"
+
+  Scenario: Ett konto utan fält upptäcks
+    Givet ett konto med saldo som inget fält tar med
+    När blanketten fylls i
+    Så rapporteras kontot med "UNMAPPED_ACCOUNT"
 
   Scenario: En bedömning som saknas syns och blir inte noll
     Givet att "ink2 4.3c" inte är besvarat

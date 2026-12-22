@@ -54,6 +54,9 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 | blankett | `Form` | t.ex. INK2; delarna INK2R och INK2S hör till samma |
 | fält (på en blankett), punkt | `FormField` | |
 | fältnyckel | `FieldKey` | blankett och fält, t.ex. `ink2 1.1` |
+| fältdefinition | `FieldDefinition` | regel, källa och giltighet för ett fält |
+| blankettarkiv, kompetensarkiv | `FormArchive` | gemensamt för alla bolag, i databasen |
+| skatteparameter | `TaxParameter` | t.ex. statslåneräntan, sparas i arkivet |
 | ifylld blankett | `FilledForm` | |
 | beskattningsperiod | `TaxPeriod` | t.ex. `2025P4`, efter när beskattningsåret går ut |
 | bokföringsmall, mall | `PostingTemplate` | hur ett visst slags underlag konteras hos en tenant |
