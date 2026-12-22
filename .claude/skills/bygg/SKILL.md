@@ -90,6 +90,7 @@ Byggaren har kört `python3 tools/bygg.py byggd <nod>`, committat och pushat
 
 - rubrik `bygg: <nod> – <titel>`,
 - vilka scenarier som täcks, grindresultat, varv och kostnad,
+- avsnittet `## Underkända varv`, om `fas <nod> byggd` skrev ut ett,
 - "Föreslagna specändringar" om byggaren hittade något i specen som borde ändras.
   Specen ändras inte i den här PR:en; föreslå `/bygg förfina <nod>` efteråt.
 

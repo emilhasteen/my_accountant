@@ -12,6 +12,9 @@ testar det. Källa: designdokumentet, avsnittet "Verifieringsmönster för kvali
 | Agenterna | märkt facit ur SIE-historiken | Inspect AI, kalibrering, adversariella fall, Langfuse | `agenter/*` |
 | Helheten | Emil i skuggläge | jämförelse mot egen bokföring | `agenter/underlag-till-verifikation` |
 
+Byggloopens granskare har ett eget prov: diffar med inplanterade fel och ett facit.
+Det införs i `grund/granskarprov` och körs för hand, inte i grinden.
+
 ## Invarianter som alltid ska gälla i kärnan
 
 - Debet = kredit per verifikation.
