@@ -43,7 +43,7 @@ strukturerat fel som agenten kan rätta sig efter.
   returneras på en gång. Felkoder: `UNBALANCED` (med differensen debet minus kredit),
   `EMPTY`, `ONE_ROW`, `NEGATIVE_AMOUNT`, `ZERO_ROW` (rad utan belopp),
   `BOTH_DEBIT_AND_CREDIT`, `MISSING_DESCRIPTION`, `MISSING_COUNTERPARTY`,
-  `MISSING_SOURCE`.
+  `MISSING_SOURCE` (inget underlag, eller ett underlag med tomt id).
 - Felen har ett svenskt meddelande, till exempel "obalans 12,50 kr".
 
 ## Utanför
