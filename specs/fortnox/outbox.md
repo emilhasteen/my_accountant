@@ -28,3 +28,6 @@ idempotensnyckel, så att en krasch aldrig ger dubbelbokning.
 1. Hur vet vi om Fortnox redan tagit emot en verifikation efter en krasch?
    Att verifiera i Fortnox API: finns idempotensstöd, eller söker vi på en egen
    referens i verifikationstexten?
+2. Att verifiera innan något skickas på riktigt: kan Fortnox ge ett borttaget nummer
+   till en ny verifikation? `data/schema` antar att det inte går. Nekas ett nummer av
+   `confirm` ska workern stanna och larma, aldrig skicka verifikationen igen.

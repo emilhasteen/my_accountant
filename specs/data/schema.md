@@ -55,13 +55,20 @@ Varje tabell har `tenant_id` och RLS-policy.
   - `save(snapshot)`: räkenskapsår, `locked_through` (låst till och med) och
     verifikationer, i en transaktion. Samma innehåll igen ändrar ingenting. Har en
     verifikation ändrats i Fortnox gäller den nya, och den tidigare sparas som historik.
-  - `vouchers(financial_year)`, `find(financial_year, number)`, `balances(...)`,
-    `locked_through()` och `last_fetched_at()`.
+    Åren är alltid alla år i Fortnox. Med `complete=True` är även verifikationerna alla,
+    och de som saknas försvinner ur kopian men finns kvar i historiken.
+  - `financial_years()`, `vouchers(financial_year)`, `find(financial_year, number)`,
+    `history(financial_year, number)`, `locked_through()` och `last_fetched_at()`.
+  - `balances(financial_year)`: summan av årets verifikationer. Ingående balanser
+    ingår inte (`fortnox/hamtning`).
 - `Outbox`:
   - `queue(voucher, approved_by) -> OutboxEntry`: bara en giltig `Voucher` ur kärnan.
     Ligger bokföringsdagen i en låst period eller utanför räkenskapsåren avvisas den.
   - `confirm(entry_id, number)`: Fortnox har tagit emot den. Kan bara göras en gång.
   - `pending()`: köade och ännu inte hämtade. De ingår aldrig i kopians saldon.
+- Antagande: Fortnox ger aldrig ut ett använt nummer igen inom samma räkenskapsår och
+  serie. Annars kan `pending()` släppa en verifikation innan den har hämtats, och
+  `confirm` neka dess nummer. Att verifiera i `fortnox/outbox` innan något skickas.
 - Belopp är `bigint` i öre.
 
 ## Egna migreringar i andra noder
