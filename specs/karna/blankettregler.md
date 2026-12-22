@@ -1,7 +1,7 @@
 ---
 id: karna/blankettregler
 titel: Fältnycklar, regler och prövning av blankettkompetens
-status: klar för bygg
+status: byggd
 beroenden: [karna/pengar, karna/konton, karna/perioder]
 äger:
   - src/my_accountant/forms/__init__.py
