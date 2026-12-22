@@ -1,7 +1,7 @@
 ---
 id: karna/konton
 titel: Kontonummer och kontoklasser
-status: klar för bygg
+status: byggd
 beroenden: []
 äger:
   - src/my_accountant/ledger/accounts.py
