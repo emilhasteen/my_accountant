@@ -19,6 +19,13 @@ Egenskap: Mallar växer ur instruktioner och godkännanden och går att stänga 
     När agenten ser mönstret
     Så föreslår den en mall som Emil kan godkänna
 
+  Scenario: En rättelse i Fortnox väger tyngre än appens förslag
+    Givet tre godkända förslag på kontot 6110 för "Kontorsgrossisten AB"
+    Och att en av verifikationerna har rättats till kontot 5410 i Fortnox
+    När kopian har hämtats från Fortnox
+    Så räknas bara två verifikationer på 6110
+    Och föreslås ingen mall
+
   Scenario: Ett mallförslag används inte förrän det är godkänt
     Givet en föreslagen mall för "Kontorsgrossisten AB"
     När ett nytt underlag från leverantören konteras

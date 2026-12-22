@@ -18,6 +18,8 @@ En mall säger hur ett visst slags underlag bokförs hos en tenant, till exempel
 elräkningen delas mellan ett kostnadskonto och eget uttag. Emil kan definiera en mall
 direkt, och varje instruktion han ger på ett underlag sparas, så att mallarna blir
 fler och bättre med tiden. Mallar är versionerade i Postgres och kan stängas av.
+Mallar och instruktioner är appens egna. Bokföringen är det inte: Fortnox är master,
+och verifikationerna som mallarna lär av läses ur appens kopia.
 
 ## Checklista
 
@@ -41,7 +43,7 @@ fler och bättre med tiden. Mallar är versionerade i Postgres och kan stängas 
 - `PostingTemplate`: `id`, `version`, `status` (`PROPOSED`, `ACTIVE`, `DISABLED`),
   `match`, `rows` (se `karna/mallkontering`), `reason` (varför fördelningen ser ut så,
   till exempel "verkstaden är 60 % av ytan") och `learned_from` (instruktioner och
-  verifikationer).
+  hänvisningar till verifikationer i Fortnox: räkenskapsår, serie och nummer).
 - `match`: motpart (organisationsnummer om det finns, annars namn), underlagstyp
   (`SUPPLIER_INVOICE`, `RECEIPT`, `CARD_PURCHASE`) och frivilligt ett kännetecken på
   underlaget, till exempel anläggningsnumret på elräkningen. Så kan två elräkningar
@@ -53,6 +55,8 @@ fler och bättre med tiden. Mallar är versionerade i Postgres och kan stängas 
   vinner. Är två lika specifika väljs ingen, utan Emil får frågan.
 - `learn(event) -> TemplateSuggestion | None`: en instruktion eller ett godkännande
   kan ge ett förslag på ny mall eller ny version. Jämförelsen är vanlig kod, ingen LLM.
+  Den räknar på verifikationerna så som de står i Fortnox. Har Emil ändrat eller rättat
+  konteringen där är det den som gäller, inte appens ursprungliga förslag.
 - Tabellerna ägs av `data/schema` och ligger bakom RLS.
 
 ## Utanför

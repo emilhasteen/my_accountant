@@ -35,6 +35,7 @@ indata ger alltid samma rader, på öret.
     proportion till användningen (13 kap. 13 och 14 §§).
   - Att verifiera: kontot för eget uttag (2013) mot `regelverk/bas`.
 - Oåterkalleligt: inget. Resultatet är ett utkast som `karna/verifikation` validerar.
+  Det blir bokföring först när det är godkänt och bokfört i Fortnox.
 - Test: scenarierna plus egenskapstester (Hypothesis): radernas summa är exakt
   underlagets belopp, avdragen moms är aldrig större än underlagets moms, och en
   kreditfaktura ger samma rader som fakturan med debet och kredit omkastade.
