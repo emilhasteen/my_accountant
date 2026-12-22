@@ -17,22 +17,24 @@ import jwt
 import pytest
 import schemathesis
 from conftest import Database
-from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from fastapi import Depends
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from hypothesis import HealthCheck, settings
 from hypothesis import given as for_all
 from hypothesis import strategies as st
-from jwt.algorithms import RSAAlgorithm
+from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 from pydantic import BaseModel, Field
 from pytest_bdd import given, parsers, scenarios, then, when
 from sqlalchemy import Connection, text
 
 from my_accountant.api import members
 from my_accountant.api.access import Member, Role, current_member, tenant_connection, tenant_router
-from my_accountant.api.app import create, create_app
+from my_accountant.api.app import UnsafeDatabase, create, create_app
 from my_accountant.api.config import MissingSettings, Settings
+from my_accountant.db.outbox import NotBookable
+from my_accountant.ledger.periods import PeriodError, PeriodErrorCode
 from my_accountant.memory.cases import CaseBank, CaseDraft, Span
 
 scenarios("api/grund.feature")
@@ -51,13 +53,19 @@ class LoginService:
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         jwk = json.loads(RSAAlgorithm.to_jwk(self.key.public_key()))
-        keys = json.dumps({"keys": [{**jwk, "kid": "k", "use": "sig", "alg": "RS256"}]}).encode()
+        self.curve = ec.generate_private_key(ec.SECP256R1())
+        curve = json.loads(ECAlgorithm.to_jwk(self.curve.public_key()))
+        keys = [{**jwk, "kid": "k", "use": "sig"}, {**curve, "kid": "curve", "use": "sig"}]
+        self.answer = json.dumps({"keys": keys}).encode()
+        self.asked = 0
+        service = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
+                service.asked += 1
                 self.send_response(200)
                 self.end_headers()
-                self.wfile.write(keys)
+                self.wfile.write(service.answer)
 
             def log_message(self, format: str, *args: object) -> None:
                 pass
@@ -116,9 +124,21 @@ def probe_router(gate: Gate) -> Any:
         bank = CaseBank(conn)
         bank.split(bank.add_intake("Hej", "Emil"), [CaseDraft(" ", (Span(0, 3),))] * 2, "Emil")
 
+    @router.post("/last")
+    def _(conn: InTransaction) -> None:
+        raise NotBookable(PeriodError(PeriodErrorCode.PERIOD_LOCKED, "perioden är låst", None))
+
+    @router.get("/skriver")
+    def _(conn: InTransaction) -> None:
+        CaseBank(conn).add_intake("Hej", "Emil")
+
     @router.get("/bugg")
     def _() -> None:
         dict[str, str]()["hemlig detalj"]
+
+    @router.delete("/namn/{name}")
+    def _(name: str) -> str:
+        return name
 
     for method in ("PUT", "PATCH", "DELETE"):
         router.add_api_route("/annat", lambda: {}, methods=[method])
@@ -362,8 +382,8 @@ def _(ctx: Ctx) -> None:
 
 @then("tokenen finns varken i svaret eller i loggen")
 def _(ctx: Ctx, caplog: pytest.LogCaptureFixture) -> None:
-    signature = ctx.token.split(".")[1]
-    assert signature not in ctx.response.text + str(ctx.response.headers) + caplog.text
+    seen = ctx.response.text + str(ctx.response.headers) + caplog.text
+    assert not [part for part in ctx.token.split(".")[1:] if part and part in seen]
 
 
 @then("svaret är likadant för ett bolag som inte finns")
@@ -431,13 +451,14 @@ _ANY_HEALTH: Any = list(HealthCheck)
 
 
 def test_no_request_ends_in_a_server_error(ctx: Ctx) -> None:
-    schema: Any = schemathesis.openapi.from_asgi("/openapi.json", ctx.client.app)
+    app: Any = ctx.client.app
+    schema: Any = schemathesis.openapi.from_dict(app.openapi())
     token = ctx.login.token(ctx.a)
     tried: set[str] = set()
 
     for result in schema.get_all_operations():
         operation = result.ok()
-        if operation.path.endswith("/bugg"):
+        if operation.path.endswith(("/bugg", "/skriver")):
             continue
 
         @settings(max_examples=25, deadline=None, suppress_health_check=_ANY_HEALTH)
@@ -446,7 +467,10 @@ def test_no_request_ends_in_a_server_error(ctx: Ctx) -> None:
             if "tenant_id" in case.path_parameters:
                 case.path_parameters["tenant_id"] = str(ctx.a)
             headers = {"Authorization": f"Bearer {token}"}
-            assert case.call(headers=headers).status_code < 500
+            sent = case.as_transport_kwargs("", headers=headers)
+            sent.pop("cookies", None)
+            answer = ctx.client.request(**sent)
+            assert answer.status_code < 500
 
         attempt()
         tried.add(f"{operation.method.upper()} {operation.path}")
@@ -501,6 +525,82 @@ def test_a_silent_login_service_is_not_the_users_fault(ctx: Ctx) -> None:
         assert other.get(ctx.a).status_code == 503
 
 
+def test_a_valid_token_works_while_the_login_service_is_down(
+    ctx: Ctx, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = 1000.0
+    monkeypatch.setattr("my_accountant.api.tokens.monotonic", lambda: now)
+    service = LoginService()
+    service.key = ctx.login.key
+    service.answer = ctx.login.answer
+    config = Settings(ISSUER, service.url, BASE, "postgresql+psycopg://unused")
+    with TestClient(create_app(config, ctx.db.app)) as client:
+        other = replace(ctx, client=client, login=service)
+        assert other.get(ctx.a).status_code == 200
+        service.answer = b"<html>Vi underh\xc3\xa5ller tj\xc3\xa4nsten</html>"
+        now += 3600
+        assert other.get(ctx.a).status_code == 200
+        unknown = jwt.encode({"sub": "x"}, service.key, "RS256", {"kid": "okänd"})
+        assert other.get(ctx.a, token=unknown).status_code == 503
+        asked = service.asked
+        for _ in range(5):
+            other.get(ctx.a, token=unknown)
+        assert service.asked == asked
+        now += 24 * 3600
+        assert other.get(ctx.a).status_code == 503
+    service.server.shutdown()
+
+
+def test_a_replaced_key_is_fetched(ctx: Ctx, monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 1000.0
+    monkeypatch.setattr("my_accountant.api.tokens.monotonic", lambda: now)
+    service = LoginService()
+    first = service.answer
+    config = Settings(ISSUER, service.url, BASE, "postgresql+psycopg://unused")
+    service.answer = b'{"keys": [%s]}' % json.dumps(json.loads(first)["keys"][1]).encode()
+    with TestClient(create_app(config, ctx.db.app)) as client:
+        other = replace(ctx, client=client, login=service)
+        assert other.get(ctx.a).status_code == 401
+        service.answer = first
+        now += 60
+        assert other.get(ctx.a).status_code == 200
+    service.server.shutdown()
+
+
+def test_a_token_signed_with_a_curve_is_accepted(ctx: Ctx) -> None:
+    claims = jwt.decode(ctx.login.token(ctx.a), options={"verify_signature": False})
+    token = jwt.encode(claims, ctx.login.curve, "ES256", {"kid": "curve"})
+    assert ctx.get(ctx.a, token=token).status_code == 200
+
+
+def test_the_api_does_not_start_as_the_owner_of_the_database(ctx: Ctx) -> None:
+    app = create_app(_config(ctx), ctx.db.owner)
+    with pytest.raises(UnsafeDatabase), TestClient(app):
+        pass
+
+
+def test_a_role_in_one_company_is_none_in_another_even_without_row_level_security(
+    ctx: Ctx,
+) -> None:
+    """The owner sees every row. Without its start, the application does not refuse it."""
+    other = replace(ctx, client=TestClient(create_app(_config(ctx), ctx.db.owner)))
+    assert other.get(ctx.a).status_code == 200
+    assert other.get(ctx.b).status_code == 403
+
+
+def _config(ctx: Ctx) -> Settings:
+    return Settings(ISSUER, ctx.login.url, BASE, "postgresql+psycopg://unused")
+
+
+def test_a_reading_request_cannot_change_anything(ctx: Ctx) -> None:
+    assert ctx.get(ctx.a, "prov/skriver").status_code == 500
+    assert ctx.saved() == 0
+
+
+def test_the_api_description_is_not_public(ctx: Ctx) -> None:
+    assert ctx.client.get("/openapi.json").status_code == 404
+
+
 def test_a_role_belongs_to_the_login_service_that_issued_the_token(ctx: Ctx) -> None:
     with ctx.db.owner.begin() as conn:
         members.add(conn, ctx.b, "https://annan.example/", EMIL, Role.MANAGER)
@@ -527,6 +627,12 @@ def test_a_key_belongs_to_one_method_and_address(ctx: Ctx) -> None:
     assert ctx.write("k", path="prov/annat", method="PUT").status_code == 200
     for path, method in [("prov/annat", "DELETE"), ("prov", "POST"), ("prov/annat?x=1", "PUT")]:
         assert ctx.write("k", path=path, method=method).json()["code"] == "IDEMPOTENCY_KEY_REUSED"
+
+
+def test_addresses_that_look_alike_are_told_apart(ctx: Ctx) -> None:
+    assert ctx.write("k", path="prov/namn/a%0Ab", method="DELETE").json() == "a\nb"
+    response = ctx.write("k", path="prov/namn/ab", method="DELETE")
+    assert response.json()["code"] == "IDEMPOTENCY_KEY_REUSED"
 
 
 def test_a_key_belongs_to_one_user_and_company(ctx: Ctx) -> None:
@@ -565,6 +671,12 @@ def test_the_errors_of_the_core_are_all_reported(ctx: Ctx) -> None:
     assert [error["code"] for error in response.json()["errors"]] == ["MISSING_TITLE"] * 2
     assert response.json()["errors"][1]["message"] == "ärende 2: rubriken saknas"
     assert ctx.saved() == 0
+
+
+def test_a_single_error_of_the_core_is_reported_too(ctx: Ctx) -> None:
+    response = ctx.write("k", path="prov/last")
+    assert response.status_code == 422
+    assert response.json()["errors"] == [{"code": "PERIOD_LOCKED", "message": "perioden är låst"}]
 
 
 def test_text_the_database_cannot_hold_is_the_callers_error(ctx: Ctx) -> None:
