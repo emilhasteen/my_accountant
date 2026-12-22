@@ -2,7 +2,7 @@
 id: mcp/bokfor-som-verifikation
 titel: Bokför ett nytt underlag som en tidigare verifikation
 status: utkast
-beroenden: [mcp/forslagsverktyg, karna/moms, minne/bokforingsmallar]
+beroenden: [mcp/forslagsverktyg, karna/moms, karna/mallkontering, minne/bokforingsmallar]
 äger:
   - src/my_accountant/mcp/like_voucher.py
   - src/my_accountant/ledger/like_voucher.py
@@ -35,6 +35,7 @@ stämmer. Resultatet är ett förslag, inte en bokföring.
 - Kärnfunktion `draft_like(reference: Voucher, source: ExtractedSource) -> Proposal`:
   rader och konton från referensen, belopp fördelade i samma proportioner som i
   referensen, moms räknad av kärnan, aldrig kopierad.
+- `ExtractedSource` är typen ur `karna/mallkontering`.
 - Avvikelser blir varningar i förslaget: annan momssats, omvänd skattskyldighet
   på det ena men inte det andra, annan valuta, annan leverantör, och referens
   från ett annat räkenskapsår med annan kontoplan.
