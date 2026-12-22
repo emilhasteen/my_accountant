@@ -21,6 +21,11 @@ Egenskap: Rättelser görs med nya verifikationer
     När "V1" rättas igen
     Så avvisas rättelsen och journalen är oförändrad
 
+  Scenario: En ersättning utan omvändning avvisas
+    Givet en journal med verifikationen "V1"
+    När bara ersättningen för "V1" läggs in
+    Så avvisas rättelsen och journalen är oförändrad
+
   Scenario: Journalen kan inte ändras
     Givet en journal med verifikationen "V1"
     När någon försöker ta bort eller ändra "V1"

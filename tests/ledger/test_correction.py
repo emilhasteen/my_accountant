@@ -150,6 +150,14 @@ def _(ctx: Ctx, entry_id: str) -> None:
     ctx.error = caught.value
 
 
+@when(parsers.parse('bara ersättningen för "{entry_id}" läggs in'))
+def _(ctx: Ctx, entry_id: str) -> None:
+    _, replacement = correct(entry(ctx.journal, entry_id), ORIGINAL.rows, DETAILS)
+    with pytest.raises(ValueError) as caught:
+        ctx.journal.append(replacement)
+    ctx.error = caught.value
+
+
 @when(parsers.parse('"{entry_id}" rättas till konto {account:d} med orsaken "{reason}"'))
 def _(ctx: Ctx, entry_id: str, account: int, reason: str) -> None:
     original = entry(ctx.journal, entry_id)
