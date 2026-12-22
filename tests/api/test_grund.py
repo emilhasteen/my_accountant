@@ -607,7 +607,7 @@ def test_an_unguarded_route_is_not_let_in(ctx: Ctx) -> None:
     nested = tenant_router("/api")
     nested.include_router(plain)
     for router in (plain, nested):
-        with pytest.raises(ValueError, match="oskyddad"):
+        with pytest.raises(ValueError, match="saknar kontroll av inloggning"):
             create_app(_config(ctx), ctx.db.app, [router])
 
 
