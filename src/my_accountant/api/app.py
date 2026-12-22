@@ -19,6 +19,7 @@ from my_accountant.api.access import (
     Access,
     Member,
     current_member,
+    require_guarded,
     tenant_router,
 )
 from my_accountant.api.config import Settings
@@ -66,6 +67,7 @@ def create_app(settings: Settings, engine: Engine, routers: Iterable[APIRouter] 
         return tokens.metadata(tenant_id)
 
     for router in (_me, *routers):
+        require_guarded(router)
         app.include_router(router)
     return app
 

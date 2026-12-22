@@ -57,7 +57,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             command.add_argument("--role", choices=roles, required=True)
     args = parser.parse_args(argv)
 
-    issuer = os.environ["AUTH_ISSUER"]
+    issuer = os.environ["AUTH_ISSUER"].strip()
     engine = create_engine(os.environ["DATABASE_URL"])
     try:
         with tenant_session(engine, args.tenant) as conn:

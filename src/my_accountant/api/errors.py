@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Protocol, cast, runtime_checkable
 from uuid import uuid4
 
+import psycopg
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -14,6 +15,13 @@ from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException
 
 _log = logging.getLogger(__name__)
+
+_UNSTORABLE = (
+    psycopg.DataError,  # NUL, stopped before it is sent
+    psycopg.errors.CharacterNotInRepertoire,
+    psycopg.errors.UntranslatableCharacter,
+    psycopg.errors.NumericValueOutOfRange,
+)
 
 _HTTP_ERRORS = {
     400: ("INVALID_REQUEST", "anropet går inte att läsa"),
@@ -108,8 +116,9 @@ def _missing(request: Request, exc: Exception) -> JSONResponse:
 
 
 def _unstorable(request: Request, exc: Exception) -> JSONResponse:
-    # Only the kind of error, since its message can quote what was sent.
-    _log.warning("the database refused a value: %s", type(cast(DataError, exc).orig).__name__)
+    """A value from the caller that no column can hold. Any other data error is a bug."""
+    if type(cast(DataError, exc).orig) not in _UNSTORABLE:
+        return _unexpected(request, exc)
     return problem(422, "INVALID_REQUEST", "anropet har ett värde som inte går att spara")
 
 
