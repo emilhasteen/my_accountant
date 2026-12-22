@@ -11,6 +11,7 @@ dev = [
     "pytest-bdd>=9",
     "ruff>=0.17",
     "pyright>=1.1.414",
+    "hypothesis>=6",
 ]
 
 [tool.uv]
@@ -24,6 +25,9 @@ extend-exclude = [".bygg"]
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 ignore = ["RUF001", "RUF002", "RUF003"]  # Swedish text uses å, ä, ö and typographic quotes
+
+[tool.ruff.lint.isort]
+known-first-party = ["my_accountant"]  # sorted the same before the package exists
 
 [tool.pyright]
 include = ["src", "tools", "tests"]
