@@ -386,10 +386,12 @@ _CHOICE, _ADDITIVE, _MULTIPLICATIVE, _ATOM = range(4)
 
 
 def _ranges(ranges: tuple[AccountRange, ...]) -> str:
-    return ", ".join(
+    text = ", ".join(
         str(r.first.value) if r.first == r.last else f"{r.first.value}–{r.last.value}"
         for r in ranges
     )
+    # Without parentheses the list would run into the next operand of min and max.
+    return f"({text})" if len(ranges) > 1 else text
 
 
 def _binding(rule: Rule) -> int:
@@ -426,7 +428,7 @@ def describe(rule: Rule) -> str:
         case Field():
             return f"förra årets {rule.key}" if rule.previous_year else str(rule.key)
         case Parameter():
-            return rule.name
+            return f"parametern {rule.name}"
         case Answer():
             return f"svaret {rule.name}"
         case YearMonths():
