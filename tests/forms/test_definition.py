@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import ROUND_DOWN, Decimal
-from itertools import pairwise
+from itertools import pairwise, product
 
 import pytest
 from hypothesis import given as for_all
@@ -465,9 +465,11 @@ def test_the_same_input_gives_the_same_result(balances: dict[int, Money], rate: 
         return Inputs(
             balances={AccountNumber(n): Balance(balances[n], Money(0)) for n in order},
             parameters={RATE: Decimal(rate).scaleb(-9)},
+            year_months=12,
         )
 
     first = evaluate(rate_rule(), inputs(list(balances)))
+    assert isinstance(first, Decimal), first
     assert first == evaluate(rate_rule(), inputs(list(balances)))
     assert first == evaluate(rate_rule(), inputs(list(reversed(balances))))
 
@@ -515,6 +517,12 @@ def test_a_field_without_a_number_has_a_name(text: str, expected: str) -> None:
 
 @pytest.mark.parametrize("text", ["", "ink2", "   "])
 def test_a_key_needs_both_a_form_and_a_field(text: str) -> None:
+    with pytest.raises(ValueError):
+        key(text)
+
+
+@pytest.mark.parametrize("text", ["INK2 4.1 5", "INK2 4.3c 5", "NE R1 2"])
+def test_a_number_after_a_numbered_field_is_not_a_key(text: str) -> None:
     with pytest.raises(ValueError):
         key(text)
 
@@ -579,10 +587,28 @@ def test_when_keeps_a_division_by_zero_from_being_computed() -> None:
 
 
 @pytest.mark.parametrize(
-    "rule", [Field("x 1"), Field("x 1", previous_year=True), Parameter(RATE), Answer("antal")]
+    "rule",
+    [
+        Field("x 1"),
+        Field("x 1", previous_year=True),
+        Parameter(RATE),
+        Answer("antal"),
+        YearMonths(),
+    ],
 )
 def test_a_missing_value_is_never_counted_as_zero(rule: Rule) -> None:
-    errors_of(Sum(Constant(number(1)), rule))
+    errors = errors_of(Sum(Constant(number(1)), rule))
+    assert codes(errors) == {FormErrorCode.MISSING_VALUE}
+
+
+def test_only_an_example_without_months_counts_as_twelve() -> None:
+    def checked(year_months: int | None, expected: int) -> set[FormErrorCode]:
+        example = Example(Inputs(year_months=year_months), number(expected))
+        return codes(check(definition("x 43", YearMonths(), (example,)), archive()))
+
+    assert checked(None, 12) == set()
+    assert checked(6, 6) == set()
+    assert checked(6, 12) == {FormErrorCode.EXAMPLE_MISMATCH}
 
 
 def test_a_field_that_builds_on_fields_counts_whole_kronor() -> None:
@@ -601,6 +627,77 @@ def test_parentheses_keep_the_order_of_calculation_apart() -> None:
     assert describe(Quotient(Quotient(a, b), c)) != describe(Quotient(a, Quotient(b, c)))
     assert describe(Product(Sum(a, b), c)) != describe(Sum(a, Product(b, c)))
     assert describe(Quotient(a, Sum(b, c))) == "x 1 / (x 22 + x 55)"
+
+
+def balance_of(*numbers: int, excluding: tuple[int, ...] = ()) -> Accounts:
+    def ranges(chosen: tuple[int, ...]) -> tuple[AccountRange, ...]:
+        return tuple(AccountRange(AccountNumber(n), AccountNumber(n)) for n in chosen)
+
+    return Accounts(ranges(numbers), ranges(excluding), Measure.CLOSING)
+
+
+@pytest.mark.parametrize("operation", [Min, Max])
+def test_a_list_of_accounts_is_not_read_as_more_operands(operation: type[Min | Max]) -> None:
+    constant = Constant(number(1930))
+    assert describe(operation(balance_of(1910, 1930))) != describe(
+        operation(balance_of(1910), constant)
+    )
+    assert describe(operation(balance_of(1920, excluding=(1910, 1930)))) != describe(
+        operation(balance_of(1920, excluding=(1910,)), constant)
+    )
+
+
+def test_a_parameter_is_not_read_as_a_field_or_an_answer() -> None:
+    texts = {describe(rule) for rule in (Parameter("x 1"), Field("x 1"), Answer("x 1"))}
+    assert len(texts) == 3
+    assert describe(Parameter("svaret antal")) != describe(Answer("antal"))
+
+
+def test_rules_with_the_same_text_give_the_same_result() -> None:
+    """Every small rule is tried: one text never stands for two calculations."""
+    atoms: list[Rule] = [
+        balance_of(1910),
+        balance_of(1910, 1930),
+        balance_of(1910, 1920, excluding=(1920,)),
+        balance_of(1910, 1920, excluding=(1920, 1930)),
+        Constant(number(1930)),
+        Constant(number(-7)),
+        Field("x 1"),
+    ]
+    inputs = Inputs(
+        fields={key("x 1"): number(104729)},
+        balances={
+            AccountNumber(1910): Balance(Money(0), kronor(7919)),
+            AccountNumber(1920): Balance(Money(0), kronor(611953)),
+            AccountNumber(1930): Balance(Money(0), kronor(-1299709)),
+        },
+    )
+
+    def pairs(left: list[Rule], right: list[Rule]) -> list[Rule]:
+        return [
+            rule
+            for a, b in product(left, right)
+            for rule in (
+                Sum(a, b),
+                Difference(a, b),
+                Product(a, b),
+                Quotient(a, b),
+                Min(a, b),
+                Max(a, b),
+                When(a, Comparison.LT, b, a, b),
+            )
+        ]
+
+    small = pairs(atoms, atoms)
+    triples: list[Rule] = [
+        operation(a, b, c)
+        for a, b, c in product(atoms, repeat=3)
+        for operation in (Sum, Product, Min, Max)
+    ]
+    results: dict[str, Decimal] = {}
+    for rule in [*atoms, *small, *triples, *pairs(small, atoms), *pairs(atoms, small)]:
+        result = value_of(rule, inputs)
+        assert results.setdefault(describe(rule), result) == result, describe(rule)
 
 
 @pytest.mark.parametrize(
@@ -625,6 +722,66 @@ def test_a_parameter_is_needed_for_every_period_the_field_applies(
     stored = tuple(rate for rate in RATES if rate.valid_from in years)
     assert codes(check(candidate, archive(parameters=stored))) == {FormErrorCode.UNKNOWN_PARAMETER}
     assert check(candidate, archive(parameters=RATES)) == []
+
+
+RATE_2025 = parameter(RATE, "0.0196", 2025)
+RATE_2026 = parameter(RATE, "0.0255", 2026)
+OTHER_2025 = parameter(RATE, "0.03", 2025)
+OTHER_2026 = parameter(RATE, "0.03", 2026)
+
+
+def rate_field(valid_to: int) -> FieldDefinition:
+    inputs = Inputs(balances=reserves(100000), parameters={RATE: Decimal("0.0196")})
+    return definition("ink2 4.6a", rate_rule(), (Example(inputs, number(1960)),), valid_to=valid_to)
+
+
+@pytest.mark.parametrize(
+    ("valid_to", "parameters"),
+    [
+        (2025, (RATE_2025, OTHER_2025)),
+        (2025, (OTHER_2025, RATE_2025)),
+        (2026, (RATE_2025, RATE_2026, OTHER_2026)),
+        (2026, (replace(RATE_2025, valid_to=TaxPeriod(2026, 1)), RATE_2026)),
+    ],
+)
+def test_conflicting_parameter_values_are_not_chosen_between(
+    valid_to: int, parameters: tuple[TaxParameter, ...]
+) -> None:
+    errors = check(rate_field(valid_to), archive(parameters=parameters))
+    assert codes(errors) == {FormErrorCode.UNKNOWN_PARAMETER}
+
+
+@pytest.mark.parametrize(
+    "parameters",
+    [(RATE_2025, RATE_2025), (RATE_2025, RATE_2026, OTHER_2026)],
+    ids=["same value twice", "conflict outside the validity"],
+)
+def test_parameters_that_do_not_conflict_for_the_field_are_accepted(
+    parameters: tuple[TaxParameter, ...],
+) -> None:
+    known = archive(parameters=parameters)
+    assert check(rate_field(2025), known) == []
+    assert known.parameters_for(TaxPeriod(2025, 4)) == {RATE: Decimal("0.0196")}
+
+
+def test_conflicting_values_are_left_out_of_the_parameters_for_a_period() -> None:
+    base_amount = parameter("prisbasbeloppet", "58800", 2025)
+    known = archive(parameters=(RATE_2025, OTHER_2025, base_amount, RATE_2026))
+    assert known.parameters_for(TaxPeriod(2025, 4)) == {"prisbasbeloppet": Decimal(58800)}
+    assert known.parameters_for(TaxPeriod(2026, 1)) == {RATE: Decimal("0.0255")}
+
+
+def test_a_ring_needs_a_period_that_all_its_definitions_share() -> None:
+    back = replace(fetch("ink2 4.15", "ink2 1.1"), valid_from=2026)
+    assert check(replace(fetch("ink2 1.1", "ink2 4.15"), valid_to=2025), archive(back)) == []
+    overlapping = replace(fetch("ink2 1.1", "ink2 4.15"), valid_to=2026)
+    assert codes(check(overlapping, archive(back))) == {FormErrorCode.CYCLE}
+
+
+def test_a_longer_ring_is_no_cycle_when_two_of_its_links_never_meet() -> None:
+    first = replace(fetch("ink2 4.15", "ink2 4.3c"), valid_to=2025)
+    second = replace(fetch("ink2 4.3c", "ink2 1.1"), valid_from=2026)
+    assert check(fetch("ink2 1.1", "ink2 4.15"), archive(first, second)) == []
 
 
 def test_a_rule_that_computes_needs_an_example() -> None:
