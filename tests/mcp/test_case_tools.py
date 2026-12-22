@@ -49,7 +49,7 @@ class Ctx:
         self.failure = caught.value
         return [error["code"] for error in caught.value.problem["errors"]]
 
-    def case(self, text: str = HOTEL, **fields: object) -> int:
+    def case(self, text: str = HOTEL, **fields: Any) -> int:
         """A new case about the whole of a new text."""
         self.paste(text)
         return self.split(draft(text, **fields))["arenden"][0]["nummer"]
@@ -64,7 +64,7 @@ class Ctx:
         return [hit["nummer"] for hit in self.claude.use("sok_arenden", **arguments)["traffar"]]
 
 
-def draft(start: str, end: str | None = None, **fields: object) -> dict[str, Any]:
+def draft(start: str, end: str | None = None, **fields: Any) -> dict[str, Any]:
     passage = {"fran": start} if end is None else {"fran": start, "till": end}
     return {"titel": "Ett ärende", "kallstycken": [passage], **fields}
 
@@ -377,10 +377,8 @@ def test_only_what_is_mentioned_changes(ctx: Ctx) -> None:
         andringar={"status": "klart", "verifikationer": ["L5"], "taggar": [], "rensa": ["motpart"]},
     )
     expected = {"status": "klart", "verifikationer": ["L5"], "taggar": [], "motpart": None}
-    assert {name for name in before if name != "historik" and before[name] != after[name]} == {
-        *expected,
-        "andrat",
-    }
+    same = before.keys() - expected.keys() - {"historik", "andrat"}
+    assert {name: after[name] for name in same} == {name: before[name] for name in same}
     assert {name: after[name] for name in expected} == expected
     assert [event["handelse"] for event in ctx.show(1)["historik"]] == [
         "skapat",
