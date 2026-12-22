@@ -542,7 +542,7 @@ def _found(pattern: str, passages: Iterable[str]) -> bool:
 def _voucher_pattern(ref: VoucherNumber) -> str:
     """``A12``, ``a12``, ``A-12`` or ``A 12``, but not ``a 12``: "i 3 delar" is no voucher."""
     series = re.escape(ref.series)
-    return rf"(?<!\w)(?:(?i:{series})-?|{series} ){ref.number}(?!\d)"
+    return rf"(?<!\w)(?:(?i:{series})-?|{series}[ \u00a0\u202f]){ref.number}(?!\d)"
 
 
 # The digits do not follow directly on one or two letters that can be a series.
