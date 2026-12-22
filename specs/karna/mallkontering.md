@@ -4,6 +4,7 @@ titel: Kontering ur en mall med fördelning på flera konton
 status: klar för bygg
 beroenden: [karna/pengar, karna/verifikation, karna/kontoplan, karna/moms]
 äger:
+  - src/my_accountant/ledger/extracted_source.py
   - src/my_accountant/ledger/template_posting.py
   - tests/ledger/test_template_posting.py
 kontext: [regelverk/README.md, docs/ordlista.md]
@@ -53,9 +54,14 @@ indata ger alltid samma rader, på öret.
   - `DEDUCTIBLE`: momsen bokförs på momskontot och öresavrundningen på 3740.
   - `NON_DEDUCTIBLE`: momsen ingår i kostnaden. Öresavrundningen bokförs på 3740.
   - `OWNER_WITHDRAWAL`: allt bokförs på radens konto, normalt 2013.
-- `source` är underlagets kostnad och moms per momssats, öresavrundningen med tecken och
-  summan att betala. Momskoden kommer från underlaget, inte från mallen.
-- `apply_template(rows, source, company_form, contra_account) -> VoucherDraft | list[TemplateError]`.
+- `ExtractedSource`: ett tolkat underlag, samma typ för alla noder som konterar.
+  `source_document_id`, `kind` (`SUPPLIER_INVOICE`, `RECEIPT`, `CARD_PURCHASE`),
+  `counterparty`, `counterparty_org_number` och `reference` (kännetecken, till exempel
+  anläggningsnummer), som får saknas, `event_date`, `description`, `amounts` (kostnad och
+  moms per momskod), `rounding` (öresavrundning med tecken) och `total` (att betala).
+  Delarna ska summera till `total`, annars avvisas underlaget.
+- Momskoden kommer från underlaget, inte från mallen.
+- `apply_template(rows, source: ExtractedSource, company_form, contra_account) -> VoucherDraft | list[TemplateError]`.
 - Varje andel avrundas till hela ören, halva ören bort från noll, och `Remainder` tar
   skillnaden. Utan `Remainder` avrundas andelarna nedåt, och ören som är kvar går till
   raderna med störst rest, vid lika rest den första. Rader på noll ören utelämnas, och

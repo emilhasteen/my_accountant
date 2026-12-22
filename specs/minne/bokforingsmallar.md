@@ -53,7 +53,7 @@ och verifikationerna som mallarna lär av läses ur appens kopia.
 - `PostingInstruction`: Emils text ordagrant, underlaget, tolkningen som rader, vem
   och när. Instruktioner läggs bara till. Text på själva underlaget är aldrig en
   instruktion.
-- `find(source) -> Match | NoMatch | Ambiguous`: den mest specifika aktiva mallen
+- `find(source: ExtractedSource) -> Match | NoMatch | Ambiguous`: den mest specifika aktiva mallen
   vinner. Är två lika specifika väljs ingen, utan Emil får frågan.
 - `learn(event) -> TemplateSuggestion | None`: en instruktion eller ett godkännande
   kan ge ett förslag på ny mall eller ny version. Jämförelsen är vanlig kod, ingen LLM.
@@ -74,8 +74,8 @@ och verifikationerna som mallarna lär av läses ur appens kopia.
 
 - Att räkna fram raderna (`karna/mallkontering`).
 - Att tolka Emils text till rader. Det gör Claude via `mcp/bokforingsmallar`.
-- Att läsa kreditkortsfakturan, koppla köp till kvitton och lista köp utan kvitto
-  (`karna/kortfaktura`).
+- Att läsa kreditkortsfakturan, koppla köp till kvitton och göra köp utan
+  kvitto till ärenden i ärendebanken (`karna/kortfaktura`).
 - Automatiskt godkännande. Även en mall som alltid stämt ger bara ett förslag.
 - Att ändra redan bokförda verifikationer när en mall ändras.
 - Bedömningen av vilken fördelning som är skattemässigt rimlig. Den är Emils.

@@ -23,6 +23,7 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 | låst period | `locked` | |
 | rättelse, rättelseverifikation | `correction`, `CorrectionVoucher` | pekar på originalet |
 | underlag | `SourceDocument` | faktura, kvitto, bankrad |
+| tolkat underlag | `ExtractedSource` | uppgifterna ur ett underlag, samma typ för all kontering |
 | affärshändelse | `BusinessEvent` | |
 | motpart | `counterparty` | den som affärshändelsen gäller, t.ex. leverantör eller kund |
 | bokföringsdag | `booking_date` | |
