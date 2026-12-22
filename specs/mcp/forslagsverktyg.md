@@ -5,9 +5,10 @@ status: utkast
 beroenden: [mcp/lasverktyg, fortnox/outbox]
 äger:
   - src/my_accountant/mcp/proposal_tools.py
+  - migrations/versions/*_forslag.py
   - tests/mcp/test_proposal_tools.py
 kontext: [docs/arkitektur.md, regelverk/README.md]
-ensam: false
+ensam: true
 ---
 
 # MCP-förslagsverktyg

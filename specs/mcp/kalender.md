@@ -5,9 +5,10 @@ status: klar för bygg
 beroenden: [mcp/lasverktyg, karna/kalender, minne/foretagsprofil]
 äger:
   - src/my_accountant/mcp/calendar_tools.py
+  - migrations/versions/*_kalender.py
   - tests/mcp/test_calendar_tools.py
 kontext: [docs/arkitektur.md, regelverk/README.md]
-ensam: false
+ensam: true
 ---
 
 # Kalendern som MCP-verktyg
@@ -43,7 +44,7 @@ med lagstyrda aktiviteter och egna som Emil lägger till.
   hänvisar till onboardingen (`mcp/onboarding`).
 - Inget verktyg tar tenant-id; sessionen bestämmer bolaget.
 - Datumen räknas fram vid varje anrop. Bara avbockningar och egna
-  aktiviteter lagras, bakom RLS. Tabellerna ägs av `data/schema`.
+  aktiviteter lagras, bakom RLS. Tabellerna skapas med `tenant_table` ur `data/schema`.
 
 ## Utanför
 

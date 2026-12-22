@@ -20,12 +20,13 @@ Bara agentlagret använder en LLM. Allt under det är vanlig, testbar kod.
 | API | FastAPI, idempotensnycklar | `src/my_accountant/api/` |
 | Agentgrafer | LangGraph, checkpoints i Postgres, mänskliga avbrott | `src/my_accountant/agents/` |
 | Kärna | verifikationer, konton, perioder, moms, regler. Ren Python utan I/O | `src/my_accountant/ledger/`, `src/my_accountant/rules/` |
-| Data | Postgres med RLS, append-only journal, outbox | `src/my_accountant/db/`, `migrations/` |
+| Data | Postgres med RLS: kopia av Fortnox, kö dit, appens egna uppgifter | `src/my_accountant/db/`, `migrations/` |
 | Integration | Fortnox-adapter bakom ett antikorruptionslager | `src/my_accountant/fortnox/` |
 
 Flöde: du pratar med Claude, som anropar MCP-verktyg. Verktygen går via API:t till
-agentgraferna (arbete) eller direkt till kärnan (frågor). Bara kärnan skriver till
-journalen, och bara godkända verifikationer går vidare till Fortnox.
+agentgraferna (arbete) eller direkt till kärnan (frågor). Fortnox är master
+([ADR 0009](adr/0009-fortnox-ar-master.md)): hämtningen sparar en kopia i databasen,
+och en verifikation som kärnan har validerat och Emil godkänt köas till Fortnox.
 
 ## Principer för agentgraferna
 

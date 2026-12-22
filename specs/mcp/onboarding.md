@@ -6,7 +6,7 @@ beroenden: [mcp/lasverktyg, minne/foretagsprofil, fortnox/adapter]
 äger:
   - src/my_accountant/mcp/onboarding_tools.py
   - tests/mcp/test_onboarding_tools.py
-kontext: [docs/arkitektur.md, docs/adr/0001-fortnox-legal-huvudbok.md]
+kontext: [docs/arkitektur.md, docs/adr/0009-fortnox-ar-master.md]
 ensam: false
 ---
 
