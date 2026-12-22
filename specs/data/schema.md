@@ -24,6 +24,7 @@ Verifikationstabellen är append-only för applikationens roll.
 - Vem: API:t och agentgraferna via kärnan.
 - Lagregler: BFL 5 kap. 5 § (rättelse), 5 kap. 11 § (behandlingshistorik).
 - Oåterkalleligt: migreringar i produktion.
+- Kalendern (`mcp/kalender`): tabeller för avbockningar och egna aktiviteter.
 - Test: Testcontainers med riktig Postgres. `UPDATE` och `DELETE` på verifikationer
   nekas för applikationsrollen.
 

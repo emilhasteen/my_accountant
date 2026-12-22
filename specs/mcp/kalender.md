@@ -1,7 +1,7 @@
 ---
 id: mcp/kalender
-titel: Visa och bocka av bolagets kalender via Claude
-status: utkast
+titel: Visa, bocka av och lägga till i bolagets kalender via Claude
+status: klar för bygg
 beroenden: [mcp/lasverktyg, karna/kalender, minne/foretagsprofil]
 äger:
   - src/my_accountant/mcp/calendar_tools.py
@@ -15,7 +15,8 @@ ensam: false
 ## Mål
 
 Emil frågar Claude vad som är på gång för ett bolag och får aktiviteterna i
-datumordning, med det som är försenat först. Varje bolag har sin egen kalender.
+datumordning, med det som är försenat först. Varje bolag har sin egen kalender,
+med lagstyrda aktiviteter och egna som Emil lägger till.
 
 ## Checklista
 
@@ -34,21 +35,20 @@ datumordning, med det som är försenat först. Varje bolag har sin egen kalende
   Status är `kommande`, `försenad` eller `klar`. Utan datum visas 90 dagar framåt
   och allt försenat.
 - `markera_aktivitet(aktivitet, period, klar)`: sparar vem och när.
+- `lägg_till_aktivitet(namn, första_datum, intervall, sista_datum)`: en egen
+  återkommande aktivitet för bolaget. Intervallet är månad, kvartal eller år.
+- `avsluta_aktivitet(aktivitet, från)`: inga nya tillfällen från datumet; tidigare
+  tillfällen och avbockningar finns kvar. Lagstyrda aktiviteter kan inte avslutas.
+- Saknas en uppgift om bolaget, till exempel momsperiod, säger svaret vilken och
+  hänvisar till onboardingen (`mcp/onboarding`).
 - Inget verktyg tar tenant-id; sessionen bestämmer bolaget.
-- Datumen räknas fram vid varje anrop. Bara avbockningar lagras, bakom RLS.
-  Tabellen för dem ägs av `data/schema`.
+- Datumen räknas fram vid varje anrop. Bara avbockningar och egna
+  aktiviteter lagras, bakom RLS. Tabellerna ägs av `data/schema`.
 
 ## Utanför
 
 - Att lämna deklarationer eller betala.
 - Att starta agentgrafer när en aktivitet närmar sig (`agenter/fler-grafer`).
 - En samlad vy över flera bolag.
-
-## Öppna frågor
-
-1. Var ska du se kalendern? A) bara genom att fråga Claude (rekommenderas, minst att
-   bygga), B) A plus en prenumerationslänk till din vanliga kalender, C) A plus
-   påminnelser via e-post.
-2. Hur blir en aktivitet klar? A) du säger till Claude att den är klar
-   (rekommenderas), B) appen föreslår klar när den ser det i bokföringen och du
-   bekräftar, C) ingen status, bara datum.
+- Prenumerationslänk till en vanlig kalender och påminnelser via e-post.
+- Att samla in bolagets uppgifter (`mcp/onboarding`).

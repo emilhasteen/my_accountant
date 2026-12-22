@@ -1,7 +1,7 @@
 ---
 id: regelverk/frister
 titel: Frister för moms, arbetsgivardeklaration, preliminärskatt och bokslut
-status: utkast
+status: klar för bygg
 beroenden: []
 äger:
   - regelverk/frister.md
@@ -26,7 +26,7 @@ frist har källa och parametrar, så att en ändrad frist blir data och inte kod
 - Bokföringsmetod: påverkar inte fristerna.
 - Lagregler: se tabellerna.
 - Oåterkalleligt: inget.
-- Test: varje frist har källa, villkor och scenario som citerar samma källa.
+- Test: varje frist har källa och villkor, och en rad i `frister.feature` med samma källa.
 
 ## Frister
 
@@ -67,7 +67,9 @@ efter dess utgång.
 Infaller sista dagen på en lördag, söndag, annan allmän helgdag, midsommarafton,
 julafton eller nyårsafton får åtgärden göras nästa vardag (lagen 1930:173, 2 §).
 
-`Att verifiera:` hur "större" avgörs under året och under bolagets första år.
+Gränsen för "större" gäller det beräknade underlaget för hela beskattningsåret. Det är
+därför en uppgift som bolaget anger per år, inte något som räknas fram ur bokföringen.
+Momsperioden är också en uppgift per bolag och kan ändras över tiden.
 
 ## Gränssnitt
 
@@ -78,12 +80,5 @@ julafton eller nyårsafton får åtgärden göras nästa vardag (lagen 1930:173,
 
 - Frister för löpande bokföring och senareläggning (`regelverk/bokforingslagen`).
 - Momsens innehåll och satser (`regelverk/moms`).
+- Periodisk sammanställning och kontrolluppgifter.
 - Anstånd som Skatteverket beviljar ett enskilt bolag.
-
-## Öppna frågor
-
-1. Vilka aktiviteter ska med i första versionen?
-   A) alla i tabellen: moms, arbetsgivardeklaration, preliminärskatt, bokslut,
-   årsstämma, årsredovisning och inkomstdeklaration (rekommenderas),
-   B) A plus periodisk sammanställning och kontrolluppgifter,
-   C) bara moms, arbetsgivardeklaration, preliminärskatt och bokslut.

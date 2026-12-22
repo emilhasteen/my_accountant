@@ -15,8 +15,9 @@ ensam: false
 ## Mål
 
 Beskriver vad en företagsprofil innehåller: bolagsform, räkenskapsår,
-bokföringsmetod, momsperiod, bransch, vanliga leverantörer och egna
-konteringsregler. Mallen ligger i repot. Varje tenants ifyllda profil är
+bokföringsmetod, momsperiod, om bolaget är arbetsgivare, betalar preliminärskatt,
+handlar inom EU eller har ett momsunderlag över 40 mnkr, bransch, vanliga
+leverantörer och egna konteringsregler. Mallen ligger i repot. Varje tenants ifyllda profil är
 körtidsdata i databasen ([ADR 0007](../../docs/adr/0007-minne-per-tenant.md)).
 
 ## Checklista
@@ -31,7 +32,7 @@ körtidsdata i databasen ([ADR 0007](../../docs/adr/0007-minne-per-tenant.md)).
 
 ## Öppna frågor
 
-1. Fritext på svenska med fasta rubriker (rekommenderas, agenten läser den bra),
-   eller strukturerad data med ett fritextfält?
+1. Format? A) strukturerad data med ett fritextfält (rekommenderas, `karna/kalender`
+   behöver fälten), B) fritext på svenska med fasta rubriker.
 2. Ska egna konteringsregler stå i profilen eller bara som bokföringsmallar
    (`minne/bokforingsmallar`)? Rekommendation: bara mallar, så att de är testbara.

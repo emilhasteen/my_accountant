@@ -1,5 +1,5 @@
 # language: sv
-# Utkast. Datumen är kontrollerade mot lagtexten och Skatteverkets webbplats i december 2026.
+# Datumen är kontrollerade mot lagtexten och Skatteverkets webbplats i december 2026.
 Egenskap: Kalendern räknar fram bolagets återkommande aktiviteter
 
   # SFL 26 kap. 26 §
@@ -50,7 +50,23 @@ Egenskap: Kalendern räknar fram bolagets återkommande aktiviteter
     När kalendern för 2027 beräknas
     Så saknas "årsstämma", "årsredovisning" och "arbetsgivardeklaration"
 
+  # SFL 26 kap. 26 §
+  Scenario: Bolag med olika momsperiod får olika många momsaktiviteter
+    Givet ett aktiebolag med månadsmoms, ett med kvartalsmoms och ett med årsmoms
+    När momsaktiviteterna för perioder som slutar under 2027 beräknas för vart och ett
+    Så är de 12, 4 och 1 till antalet
+
+  Scenario: Ett byte av momsperiod gäller från sitt startdatum
+    Givet ett aktiebolag med kvartalsmoms som byter till månadsmoms "2027-07-01"
+    När momsaktiviteterna för perioder som slutar under 2027 beräknas
+    Så gäller de 2 första kvartal och de 6 följande månader
+
+  Scenario: En egen aktivitet återkommer på månadens sista dag
+    Givet den egna aktiviteten "Skicka underlag till revisorn" varje månad från "2027-01-31"
+    När kalendern för "2027-01-01" till "2027-03-31" beräknas
+    Så infaller den "2027-01-31", "2027-02-28" och "2027-03-31"
+
   Scenario: En saknad uppgift ger ett fel i stället för ett gissat datum
     Givet ett momsregistrerat aktiebolag utan angiven momsperiod
     När kalendern för 2027 beräknas
-    Så underkänns den med felet "INCOMPLETE_PROFILE" för fältet "vat_period"
+    Så underkänns den med felet "INCOMPLETE_PROFILE" för fältet "vat_periods"

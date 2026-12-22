@@ -1,7 +1,7 @@
 ---
 id: karna/kalender
 titel: Beräkning av återkommande aktiviteter per bolag
-status: utkast
+status: klar för bygg
 beroenden: [regelverk/frister, karna/perioder, karna/regelmotor]
 äger:
   - src/my_accountant/ledger/calendar.py
@@ -15,7 +15,7 @@ ensam: false
 ## Mål
 
 Kärnan räknar fram vilka återkommande aktiviteter ett bolag har i ett datumintervall
-och när var och en senast ska vara gjord. Beräkningen är ren kod utan I/O: samma
+och när var och en senast ska vara gjord, både lagstyrda och bolagets egna. Beräkningen är ren kod utan I/O: samma
 bolagsuppgifter och regelpaket ger alltid samma kalender. Ingen LLM räknar datum.
 
 ## Checklista
@@ -32,13 +32,18 @@ bolagsuppgifter och regelpaket ger alltid samma kalender. Ingen LLM räknar datu
 
 ## Gränssnitt
 
-- `ObligationProfile`: `company_form`, `financial_years`, `vat_period`
-  (`MONTH`, `QUARTER`, `YEAR` eller ingen), `is_employer`, `has_preliminary_tax`,
-  `eu_trade`, `large_taxpayer` (över 40 mnkr).
-- `CalendarActivity`: `kind`, `period`, `due_date`, `rule_id`. `kind` och `period`
+- `ObligationProfile`: `company_form`, `financial_years`, `vat_periods` (startdatum och
+  `MONTH`, `QUARTER`, `YEAR` eller `NONE`), `is_employer`, `has_preliminary_tax`,
+  `eu_trade`, `large_taxpayer` (över 40 mnkr per beskattningsår).
+- Momsperioden kan bytas. Varje dag hör till exakt en momsperiod.
+- `CustomActivity`: `id`, `name`, `first_due`, `interval` (`MONTH`, `QUARTER`, `YEAR`)
+  och `last_due` (valfri). Finns inte dagen i en månad gäller månadens sista dag.
+  Datumet flyttas inte vid helg, eftersom ingen lag styr det.
+- `CalendarActivity`: `kind`, `period`, `due_date`, `rule_id` (tomt för egna
+  aktiviteter). `kind` och `period`
   identifierar aktiviteten och är stabila när datumet räknas om.
-- `activities(profile, rules, start, end) -> list[CalendarActivity]`, sorterad på
-  `due_date`.
+- `activities(profile, custom, rules, start, end) -> list[CalendarActivity]`, sorterad
+  på `due_date`.
 - Saknas en uppgift som behövs blir det felet `INCOMPLETE_PROFILE` med fältets namn,
   aldrig ett gissat datum.
 - Fristernas parametrar läses ur regelpaketet via `karna/regelmotor`.
@@ -50,9 +55,3 @@ bolagsuppgifter och regelpaket ger alltid samma kalender. Ingen LLM räknar datu
 - Status och visning (`mcp/kalender`).
 - Belopp att betala. Kalendern anger bara datum.
 - Löpande bokföringsfrister per affärshändelse (`karna/regelmotor`).
-
-## Öppna frågor
-
-1. Ska ett bolag kunna ha egna återkommande aktiviteter, till exempel "skicka
-   underlag till revisorn"? A) nej, bara regelstyrda i första versionen
-   (rekommenderas), B) ja, med namn, startdatum och intervall per bolag.
