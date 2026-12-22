@@ -41,6 +41,7 @@ ger alltid samma blankett. Ingen LLM räknar.
 - `status`: `COMPUTED` (uträknat), `ANSWERED` (Emils svar), `PREPRINTED` (ska jämföras med
   Skatteverkets förtryckta uppgift), `EMPTY` (gäller inte), `NEEDS_ANSWER`
   (Emil ska bedöma) och `NOT_DEFINED` (kompetensen saknas i arkivet).
+- Fälten räknas i den ordning de beror på varandra, oavsett ordningen på blanketten.
 - `trace`: konton med saldon, andra fält, parametrar med version, svar och källa.
 - Fält med `NEEDS_ANSWER` eller `NOT_DEFINED` räknas aldrig som noll i tysthet. Fält som
   bygger på dem får samma status.

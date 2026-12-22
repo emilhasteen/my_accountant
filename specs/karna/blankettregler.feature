@@ -68,6 +68,30 @@ Egenskap: Ett blankettfält har en unik nyckel och en regel som kärnan kan prö
     Så godkänns den
     Och "ink2 4.15" listas som en lucka
 
+  Abstrakt Scenario: Ett fält räknas ut ur flera andra fält
+    Givet en regel för "x 43": summan av "x 22" och "x 55" delat på "x 1"
+    Och att "x 22" är <22>, "x 55" är <55> och "x 1" är <1>
+    När regeln räknas
+    Så blir "x 43" <43>
+    Och regeln skrivs "(x 22 + x 55) / x 1"
+
+    Exempel:
+      | 22  | 55  | 1 | 43  |
+      | 100 | 200 | 3 | 100 |
+      | 100 | 100 | 3 | 66  |
+
+  Scenario: Division med noll ger ett fel
+    Givet en regel för "x 43": summan av "x 22" och "x 55" delat på "x 1"
+    Och att "x 1" är 0
+    När regeln räknas
+    Så blir felet "DIVISION_BY_ZERO"
+
+  Scenario: Det syns vilka fält som påverkas av en ändring
+    Givet att "ink2 4.15" bygger på "ink2 4.3c"
+    Och att "ink2 1.1" hämtar "ink2 4.15"
+    När fälten som bygger på "ink2 4.3c" listas
+    Så är de "ink2 4.15" och "ink2 1.1"
+
   Scenario: Fält som beror på varandra i en ring underkänns
     Givet att "ink2 1.1" hämtar "ink2 4.15"
     Och en definition av "ink2 4.15" som hämtar "ink2 1.1"

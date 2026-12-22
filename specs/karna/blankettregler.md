@@ -60,6 +60,13 @@ definition håller. Varje fält har en unik nyckel, till exempel `ink2 1.1`. En 
   `Parameter`, `Answer` (Emils svar, med namn), `YearMonths` (månader i beskattningsåret)
   och `Constant`.
 - Räknesätt: `Sum`, `Difference`, `Product`, `Quotient`, `Min`, `Max` och `When` (jämförelse).
+- Räknesätten får kombineras fritt och i flera led, till exempel
+  `Quotient(Sum(Field("x 22"), Field("x 55")), Field("x 1"))`. `describe(rule)` skriver
+  regeln med parenteser: `(x 22 + x 55) / x 1`, så att räkneordningen aldrig är oklar.
+- `dependencies(key)` och `dependents(key)`: fälten som ett fält bygger på och fälten som
+  bygger på det, i alla led och även på andra blanketter.
+- Division med noll ger felet `DIVISION_BY_ZERO`, aldrig noll. Ska fältet då vara tomt
+  eller noll står det i regeln med `When`.
 - Beräkningen är exakt. Först det färdiga fältet görs om till hela kronor genom att
   öretalen faller bort. Fält som bygger på andra fält räknar med hela kronor.
 - `evaluate(rule, inputs) -> FieldValue | list[FormError]`.

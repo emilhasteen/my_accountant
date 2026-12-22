@@ -38,7 +38,7 @@ rättar och frågar, och när de är överens sparas definitionen i arkivet.
   rubrik. Görs först, så att luckorna syns.
 - `foresla_falt(definitioner, resonemang)`: ett eller flera fält. Svaret är kärnans
   prövning, regeln i klartext, räkneexemplet uträknat av kärnan och skillnaden mot den
-  version som gäller. Inget används ännu.
+  version som gäller, samt vilka andra fält som påverkas. Inget används ännu.
 - `foresla_parameter(namn, värde, giltighet, källa)`: till exempel statslåneräntan.
 - `spara_kompetens(förslag)`: bara efter att Emil har sett förslaget och sagt ja. Sparar
   exakt det som visades. Flera förslag kan sparas i ett svar.

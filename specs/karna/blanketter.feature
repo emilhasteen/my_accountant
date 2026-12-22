@@ -48,6 +48,11 @@ Egenskap: Kärnan fyller i INK2 ur bokföringen och visar hur
     När blanketten fylls i
     Så har "ink2 4.8a" statusen "NOT_DEFINED"
 
+  Scenario: Fälten räknas i beroendeordning
+    Givet att "ink2 1.1" hämtar "ink2 4.15", som står senare på blanketten och är ett överskott
+    När "ink2 4.3c" ändras från 0 till 1200 kr och blanketten fylls i igen
+    Så ökar både "ink2 4.15" och "ink2 1.1" med 1200 kr
+
   Scenario: Ett konto utan fält upptäcks
     Givet ett konto med saldo som inget fält tar med
     När blanketten fylls i
