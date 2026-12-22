@@ -3,6 +3,7 @@ Egenskap: Kärnan accepterar bara balanserade verifikationer
 
   Bakgrund:
     Givet ett underlag med id "U-1"
+    Och motparten "Pappershandeln AB"
 
   Scenario: En balanserad verifikation godkänns
     Givet ett utkast "Kontorsmaterial" daterat "2026-03-14" med raderna
@@ -26,6 +27,23 @@ Egenskap: Kärnan accepterar bara balanserade verifikationer
     Givet ett balanserat utkast utan beskrivning
     När kärnan validerar utkastet
     Så underkänns det med felet "MISSING_DESCRIPTION"
+
+  # BFL 5 kap. 7 §: verifikationen ska ange vilken motpart den berör
+  Scenario: En verifikation utan motpart underkänns
+    Givet ett balanserat utkast utan motpart
+    När kärnan validerar utkastet
+    Så underkänns det med felet "MISSING_COUNTERPARTY"
+
+  # BFL 5 kap. 8 §: uppgiften får utelämnas i vissa fall
+  Scenario: En verifikation utan motpart godkänns när skälet anges
+    Givet ett balanserat utkast utan motpart med skälet "Avskrivning, ingen motpart"
+    När kärnan validerar utkastet
+    Så godkänns verifikationen
+
+  Scenario: En rad utan belopp underkänns
+    Givet ett balanserat utkast med en extra rad utan belopp
+    När kärnan validerar utkastet
+    Så underkänns det med felet "ZERO_ROW"
 
   Scenario: En verifikation utan underlag underkänns
     Givet ett balanserat utkast utan underlag

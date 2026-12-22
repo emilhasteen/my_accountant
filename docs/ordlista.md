@@ -20,6 +20,7 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 | rättelse, rättelseverifikation | `correction`, `CorrectionVoucher` | pekar på originalet |
 | underlag | `SourceDocument` | faktura, kvitto, bankrad |
 | affärshändelse | `BusinessEvent` | |
+| motpart | `counterparty` | den som affärshändelsen gäller, t.ex. leverantör eller kund |
 | bokföringsdag | `booking_date` | |
 | transaktionsdag | `event_date` | dagen då affärshändelsen inträffade |
 | bokföringsmetod | `AccountingMethod` | `CASH` (kontant), `ACCRUAL` (fakturering) |
