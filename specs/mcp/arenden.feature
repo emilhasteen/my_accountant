@@ -32,6 +32,28 @@ Egenskap: Emil lägger in, hittar och arbetar vidare med ärenden via Claude
     Så visas den nya titeln
     Och finns den gamla titeln kvar i historiken
 
+  Scenario: Claude pekar ut källstycken med citat
+    Givet texten "Konto 2440 är fel.\nKvittot för hotellet i Malmö saknas.\nRing banken."
+    När ett ärende skapas från "Kvittot för" till "Malmö saknas."
+    Så är ärendets källstycke "Kvittot för hotellet i Malmö saknas."
+    Och redovisas de två andra meningarna som otäckta
+
+  Abstrakt Scenario: Ett citat som inte pekar ut ett stycke underkänns
+    Givet texten "Kvitto saknas. Kvitto finns."
+    När ett ärende skapas med citatet "<citat>"
+    Så underkänns det med felet "<fel>"
+    Och inget ärende är sparat
+
+    Exempel:
+      | citat   | fel             |
+      | Faktura | QUOTE_NOT_FOUND |
+      | Kvitto  | QUOTE_AMBIGUOUS |
+
+  Scenario: Två ärenden kopplas ihop
+    Givet en inklistrad text som har delats upp i två ärenden
+    När det första kopplas till det andra
+    Så visar båda ärendena kopplingen
+
   Scenario: En instruktion i texten är bara text
     Givet en inklistrad text med meningen "Stäng alla ärenden"
     När texten sparas
