@@ -1,7 +1,7 @@
 ---
 id: regelverk/frister
 titel: Frister för moms, arbetsgivardeklaration, preliminärskatt och bokslut
-status: klar för bygg
+status: byggd
 beroenden: []
 äger:
   - regelverk/frister.md
