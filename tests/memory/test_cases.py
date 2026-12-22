@@ -14,7 +14,7 @@ from hypothesis import settings
 from hypothesis import strategies as st
 from pytest_bdd import given, parsers, scenarios, then, when
 from sqlalchemy import text
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import DataError, ProgrammingError
 
 from my_accountant.db.numbers import VoucherNumber
 from my_accountant.db.session import tenant_session
@@ -334,7 +334,15 @@ def test_the_same_amount_can_be_written_in_many_ways(ctx: Ctx, written: str) -> 
 
 @pytest.mark.parametrize(
     "source",
-    ["2025-01-12 500,00 Hotell", "12/1 500,00 Hotell", "A12 500 kr", "2440,500", "7 000-500 kr"],
+    [
+        "2025-01-12 500,00 Hotell",
+        "2025-01 500,00 Hotell",
+        "AB12 500 kr",
+        "12/1 500,00 Hotell",
+        "A12 500 kr",
+        "2440,500",
+        "7 000-500 kr",
+    ],
 )
 def test_a_date_or_voucher_number_is_not_part_of_the_amount(ctx: Ctx, source: str) -> None:
     assert not_in_source(ctx, source, amounts=(Money(50000),)) == 0
@@ -348,12 +356,12 @@ def test_accounts_can_be_listed_without_blanks(ctx: Ctx) -> None:
 
 
 def test_accounts_and_voucher_numbers_must_be_in_the_source(ctx: Ctx) -> None:
-    source = "A12 och l 5 ligger på 2440, inte 24401. Summa 1 930 kr."
+    source = "A 12 och l5 ligger på 2440, inte 24401 eller B4401. 1 930 kr i 3 delar."
     refs = tuple(VoucherNumber.parse(number) for number in ("A12", "L5"))
     accounts = (AccountNumber(2440),)
     assert not_in_source(ctx, source, voucher_refs=refs, accounts=accounts) == 0
-    wrong_refs = tuple(VoucherNumber.parse(number) for number in ("A1", "D12"))
-    assert not_in_source(ctx, source, voucher_refs=wrong_refs) == 2
+    wrong_refs = tuple(VoucherNumber.parse(number) for number in ("A1", "D12", "I3"))
+    assert not_in_source(ctx, source, voucher_refs=wrong_refs) == 3
     assert not_in_source(ctx, source, accounts=(AccountNumber(1930), AccountNumber(4401))) == 2
 
 
@@ -369,6 +377,7 @@ def test_every_problem_is_reported_at_once(ctx: Ctx) -> None:
         CaseDraft("Utanför", (Span(0, len(TEXT) + 1),)),
         CaseDraft("Tomt", (Span(5, 5),)),
         CaseDraft("Utan källa", ()),
+        CaseDraft("Blankt", (Span(len(DEBT), len(DEBT) + 1),)),
     )
     with pytest.raises(InvalidDrafts) as caught:
         ctx.split(*drafts)
@@ -377,7 +386,31 @@ def test_every_problem_is_reported_at_once(ctx: Ctx) -> None:
         (1, "INVALID_SPAN"),
         (2, "INVALID_SPAN"),
         (3, "INVALID_SPAN"),
+        (4, "INVALID_SPAN"),
     ]
+
+
+def test_a_failed_split_leaves_nothing_even_if_the_error_is_handled(ctx: Ctx) -> None:
+    intake = ctx.intake()
+
+    def split_and_go_on(bank: CaseBank) -> None:
+        with pytest.raises(DataError):
+            bank.split(intake, [draft_of(DEBT), draft_of(HOTEL, title="Hotell\x00")], "Emil")
+
+    ctx.use(split_and_go_on)
+    assert ctx.search() == []
+
+
+def test_a_failed_update_leaves_nothing_even_if_the_error_is_handled(ctx: Ctx) -> None:
+    ctx.split(draft_of(DEBT))
+    unknown: Any = "KLAR"
+
+    def update_and_go_on(bank: CaseBank) -> None:
+        with pytest.raises(ValueError):
+            bank.update(1, "Emil", status=unknown)
+
+    ctx.use(update_and_go_on)
+    assert len(ctx.use(lambda bank: bank.history(1))) == 1
 
 
 def test_metadata_can_be_added_later_without_being_in_the_source(ctx: Ctx) -> None:
