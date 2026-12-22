@@ -28,6 +28,12 @@ def upgrade() -> None:
             "EXCEPTION WHEN duplicate_object THEN NULL; END $$"
         )
 
+    op.execute(
+        "DO $$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname IN ('app', 'sync')"
+        " AND (rolsuper OR rolbypassrls)) THEN"
+        " RAISE EXCEPTION 'app and sync must not bypass row level security'; END IF; END $$"
+    )
+
     op.create_table(
         "tenants",
         sa.Column("tenant_id", sa.Uuid, primary_key=True),
@@ -51,6 +57,7 @@ def upgrade() -> None:
         sa.Column("end_date", sa.Date, nullable=False),
         sa.Column("company_form", sa.Text, nullable=False),
         sa.Column("deviation", sa.Text),
+        sa.Column("in_fortnox", sa.Boolean, nullable=False, server_default=sa.true()),
         sa.PrimaryKeyConstraint("tenant_id", "start_date"),
         app=READ,
         sync=CHANGE,
@@ -65,6 +72,7 @@ def upgrade() -> None:
         sa.Column("booking_date", sa.Date, nullable=False),
         sa.Column("description", sa.Text, nullable=False),
         sa.Column("fetched_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("removed", sa.Boolean, nullable=False),
         sa.PrimaryKeyConstraint("tenant_id", "id"),
         sa.UniqueConstraint(*VOUCHER_NUMBER, "version"),
         _year_key(),
@@ -74,8 +82,9 @@ def upgrade() -> None:
     tenant_table("voucher_rows", *_row_columns("vouchers"), app=READ, sync=ADD)
     op.execute(
         "CREATE VIEW current_vouchers WITH (security_invoker = true) AS"
-        " SELECT DISTINCT ON (tenant_id, year_start, series, number) *"
-        " FROM vouchers ORDER BY tenant_id, year_start, series, number, version DESC"
+        " SELECT * FROM (SELECT DISTINCT ON (tenant_id, year_start, series, number) *"
+        " FROM vouchers ORDER BY tenant_id, year_start, series, number, version DESC) latest"
+        " WHERE NOT removed"
     )
     op.execute("GRANT SELECT ON current_vouchers TO app, sync")
 

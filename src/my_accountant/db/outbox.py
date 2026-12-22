@@ -52,6 +52,8 @@ class Outbox:
 
     def queue(self, voucher: Voucher, approved_by: str) -> OutboxEntry:
         """Queue an approved voucher, or raise ``NotBookable``."""
+        if not approved_by.strip():
+            raise ValueError("det saknas vem som godkände verifikationen")
         copy = LedgerCopy(self._conn)
         years = copy.financial_years()
         error = _period_error(voucher, years, copy.locked_through())
