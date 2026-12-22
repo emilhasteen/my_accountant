@@ -13,7 +13,7 @@ from hypothesis import given as for_all
 from hypothesis import settings
 from hypothesis import strategies as st
 from pytest_bdd import given, parsers, scenarios, then, when
-from sqlalchemy import Engine, text
+from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, ProgrammingError
 
 from my_accountant.db.copy import FetchedVoucher, LedgerCopy, Snapshot
@@ -25,7 +25,7 @@ from my_accountant.ledger.company import CompanyForm
 from my_accountant.ledger.correction import CorrectionDetails, reverse
 from my_accountant.ledger.journal import Journal
 from my_accountant.ledger.money import Money
-from my_accountant.ledger.periods import FinancialYear, PeriodErrorCode
+from my_accountant.ledger.periods import FinancialYear, PeriodErrorCode, YearDeviation
 from my_accountant.ledger.voucher import Voucher, VoucherRow
 
 scenarios("data/schema.feature")
@@ -70,9 +70,12 @@ def approved(ore: int = 50000, booking_date: date = date(2026, 3, 14)) -> Vouche
 
 
 def snapshot(
-    *vouchers: FetchedVoucher, locked_through: date | None = None, at: datetime = NOON
+    *vouchers: FetchedVoucher,
+    locked_through: date | None = None,
+    years: tuple[FinancialYear, ...] = YEARS,
+    complete: bool = False,
 ) -> Snapshot:
-    return Snapshot(YEARS, locked_through, vouchers, fetched_at=at)
+    return Snapshot(years, locked_through, vouchers, fetched_at=NOON, complete=complete)
 
 
 @dataclass
@@ -80,6 +83,7 @@ class Ctx:
     db: Database
     tenant: UUID
     voucher: Voucher = field(default_factory=approved)
+    booked: FetchedVoucher = field(default_factory=lambda: fetched("A1"))
     entry: OutboxEntry | None = None
     refused: list[Exception] = field(default_factory=lambda: [])
     found: list[FetchedVoucher | None] = field(default_factory=lambda: [])
@@ -87,8 +91,11 @@ class Ctx:
     seen: list[object] = field(default_factory=lambda: [])
 
     def fetch(self, *vouchers: FetchedVoucher, locked_through: date | None = None) -> None:
+        self.save(snapshot(*vouchers, locked_through=locked_through))
+
+    def save(self, found: Snapshot) -> None:
         with tenant_session(self.db.sync, self.tenant) as conn:
-            LedgerCopy(conn).save(snapshot(*vouchers, locked_through=locked_through))
+            LedgerCopy(conn).save(found)
 
     def read[T](self, question: Callable[[LedgerCopy], T], tenant: UUID | None = None) -> T:
         with tenant_session(self.db.app, tenant or self.tenant) as conn:
@@ -152,7 +159,7 @@ def _(ctx: Ctx) -> None:
 
 @given(parsers.parse('verifikationen "{number}" utan motpart som bokförts i Fortnox'))
 def _(ctx: Ctx, number: str) -> None:
-    assert not hasattr(fetched(number), "counterparty")
+    ctx.booked = fetched(number)  # A fetched voucher has no field for a counterparty.
 
 
 @given(parsers.parse('att Fortnox är låst till och med "{day}"'))
@@ -198,7 +205,7 @@ def _(ctx: Ctx, number: str) -> None:
 
 @when("den hämtas")
 def _(ctx: Ctx) -> None:
-    ctx.fetch(fetched("L5"))
+    ctx.fetch(ctx.booked)
 
 
 @when("samma verifikationer hämtas igen")
@@ -383,7 +390,54 @@ def test_a_fetched_voucher_that_does_not_balance_is_rejected() -> None:
 
 def test_a_fetched_voucher_is_booked_within_its_financial_year() -> None:
     with pytest.raises(ValueError):
-        replace(fetched("A12"), booking_date=date(2025, 12, 31))
+        snapshot(replace(fetched("A12"), booking_date=date(2025, 12, 31)))
+
+
+def test_a_year_that_was_shortened_in_fortnox_can_still_be_fetched(ctx: Ctx) -> None:
+    late = replace(fetched("A12"), booking_date=date(2026, 11, 1))
+    ctx.fetch(late)
+    shorter = replace(Y2026, end=date(2026, 6, 30), deviation=YearDeviation.CHANGED)
+    moved = replace(late, financial_year=shorter, booking_date=date(2026, 6, 1))
+    ctx.save(snapshot(moved, years=(Y2025, shorter)))
+    assert ctx.read(lambda copy: list(copy.vouchers(shorter))) == [moved]
+
+
+def test_a_year_that_is_gone_from_fortnox_is_gone_from_the_copy(ctx: Ctx) -> None:
+    ctx.fetch(fetched("A12"))
+    changed = FinancialYear(date(2026, 7, 1), date(2027, 6, 30), CompanyForm.AB)
+    longer = replace(Y2025, end=date(2026, 6, 30), deviation=YearDeviation.CHANGED)
+    ctx.save(snapshot(years=(longer, changed)))
+    assert ctx.read(lambda copy: copy.financial_years()) == (longer, changed)
+    ctx.queue(approved())
+    ctx.fetch()
+    assert ctx.read(lambda copy: copy.financial_years()) == YEARS
+
+
+def test_a_complete_fetch_removes_what_is_gone_from_fortnox(ctx: Ctx) -> None:
+    ctx.fetch(fetched("A12"), fetched("L5"), fetched("A12", Y2025))
+    ctx.save(snapshot(fetched("L5"), complete=True))
+    assert ctx.read(lambda copy: list(copy.vouchers(Y2026))) == [fetched("L5")]
+    assert ctx.read(lambda copy: list(copy.vouchers(Y2025))) == []
+    assert ctx.read(lambda copy: copy.balances(Y2025)) == {}
+    number = VoucherNumber.parse("A12")
+    assert ctx.read(lambda copy: copy.find(Y2026, number)) is None
+    assert ctx.read(lambda copy: list(copy.history(Y2026, number))) == [fetched("A12")]
+    ctx.fetch(fetched("A12"))
+    assert ctx.read(lambda copy: copy.find(Y2026, number)) == fetched("A12")
+
+
+def test_a_partial_fetch_leaves_other_vouchers_alone(ctx: Ctx) -> None:
+    ctx.fetch(fetched("A12"))
+    ctx.fetch(fetched("L5"))
+    assert ctx.read(lambda copy: list(copy.vouchers(Y2026))) == [fetched("A12"), fetched("L5")]
+
+
+@pytest.mark.parametrize("blank", ["", "  "])
+def test_the_queue_requires_who_approved(ctx: Ctx, blank: str) -> None:
+    ctx.fetch()
+    with pytest.raises(ValueError), tenant_session(ctx.db.app, ctx.tenant) as conn:
+        Outbox(conn).queue(approved(), approved_by=blank)
+    assert ctx.pending() == []
 
 
 def test_a_snapshot_with_the_same_number_twice_is_rejected() -> None:
@@ -497,10 +551,9 @@ def test_every_table_has_a_tenant_and_a_forced_policy(db: Database) -> None:
 
 
 def test_no_role_bypasses_row_level_security(db: Database) -> None:
-    def bypasses(engine: Engine) -> bool:
-        with engine.connect() as conn:
-            query = "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user"
-            return bool(conn.execute(text(query)).scalar_one())
-
-    assert not bypasses(db.app)
-    assert not bypasses(db.sync)
+    query = text(
+        "SELECT rolname FROM pg_roles WHERE NOT rolsuper AND NOT rolbypassrls"
+        " AND rolname IN ('app', 'sync', 'app_login', 'sync_login')"
+    )
+    with db.owner.connect() as conn:
+        assert len(conn.execute(query).all()) == 4
