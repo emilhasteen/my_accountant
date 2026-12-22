@@ -1,7 +1,7 @@
 ---
 id: api/grund
 titel: API med inloggning, roller och idempotensnycklar
-status: klar för bygg
+status: byggd
 beroenden: [data/schema]
 äger:
   - src/my_accountant/api/**
