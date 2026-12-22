@@ -5,8 +5,11 @@ description = "Agentisk bokföringsapp för svenska bolag. Se CLAUDE.md."
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14",
+    "fastapi>=0.168",
     "psycopg[binary]>=3.2",
+    "pyjwt[crypto]>=2.15",
     "sqlalchemy>=2",
+    "uvicorn>=0.40",
 ]
 
 [dependency-groups]
@@ -17,6 +20,8 @@ dev = [
     "pyright>=1.1.414",
     "hypothesis>=6",
     "testcontainers>=4",
+    "schemathesis>=4.36",
+    "httpx2>=2",
 ]
 
 [tool.uv]
