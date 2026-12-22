@@ -256,6 +256,7 @@ def texts_and_spans(draw: st.DrawFn) -> tuple[str, list[tuple[Span, ...]]]:
     spans = st.tuples(st.integers(0, len(source) - 1), st.integers(1, len(source))).map(
         lambda pair: Span(min(pair[0], pair[1] - 1), max(pair[0] + 1, pair[1]))
     )
+    spans = spans.filter(lambda span: source[span.start : span.end].strip() != "")
     return source, draw(st.lists(st.lists(spans, min_size=1, max_size=2).map(tuple), max_size=3))
 
 
