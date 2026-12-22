@@ -96,7 +96,9 @@ def require_guarded(router: APIRouter) -> None:
     """Refuse routes without the checks, such as those of a plain router inside this one."""
     for route in router.routes:
         if not isinstance(route, _TenantRoute):
-            raise ValueError(f"{getattr(route, 'path', 'en inlagd router')} saknar kontroll av inloggning")
+            raise ValueError(
+                f"{getattr(route, 'path', 'en inlagd router')} saknar kontroll av inloggning"
+            )
 
 
 class _Undo(Exception):
