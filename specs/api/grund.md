@@ -41,6 +41,10 @@ bygger på det och behöver aldrig själva kontrollera inloggning, roll eller bo
   `tenant_id`, `tenant_name`, `subject` (användarens id hos inloggningstjänsten) och `role`.
 - `tenant_connection(...)` ger en databasanslutning i en `tenant_session` för bolaget.
   Ett anrop är en transaktion: blir svaret ett fel sparas inget.
+- API:t loggar in i databasen med rollen `app` och startar inte som ägare eller med en roll
+  som kringgår RLS. En `GET` körs i en transaktion som inte kan skriva.
+- Endpoints för ett bolag skapas med `tenant_router(...)`. En endpoint utan dess
+  kontroller hindrar starten. En MCP-server som monteras in måste göra samma kontroller.
 - `GET /halsa` svarar utan inloggning och säger bara att API:t är igång.
 - `GET /bolag/{tenant_id}/api/mig` svarar med bolagets namn och användarens roll.
 
@@ -56,6 +60,9 @@ bygger på det och behöver aldrig själva kontrollera inloggning, roll eller bo
   Metadatan (RFC 9728) finns på
   `/.well-known/oauth-protected-resource/bolag/{tenant_id}/mcp`, utan inloggning, och
   anger adressen och inloggningstjänsten. Den ser likadan ut om bolaget inte finns.
+- Ligger inloggningstjänsten nere används de senast hämtade nycklarna i högst ett dygn. Går
+  en token inte att kontrollera utan tjänsten blir svaret 503 med felet
+  `LOGIN_UNAVAILABLE`.
 - Utfärdare, nyckeladress och API:ts basadress är konfiguration. Saknas något startar
   API:t inte. Det finns inget läge utan inloggning.
 - Tokens skrivs aldrig i loggar, felsvar eller databasen, och skickas aldrig vidare.
