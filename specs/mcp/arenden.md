@@ -2,11 +2,11 @@
 id: mcp/arenden
 titel: Lägg in, hitta och arbeta vidare med ärenden via Claude
 status: klar för bygg
-beroenden: [mcp/lasverktyg, minne/arenden]
+beroenden: [mcp/server, minne/arenden]
 äger:
   - src/my_accountant/mcp/case_tools.py
   - tests/mcp/test_case_tools.py
-kontext: [docs/arkitektur.md, docs/ordlista.md]
+kontext: [docs/arkitektur.md, docs/ordlista.md, specs/mcp/server.md, specs/minne/arenden.md]
 ensam: false
 ---
 
@@ -32,6 +32,7 @@ bolagets ärendebank. Senare frågar Emil "vad var det där med hotellet?", får
 
 ## Gränssnitt
 
+- Verktygen läggs in i MCP-servern enligt `mcp/server`. Skrivande verktyg har `anrop_id`.
 - `lagg_in_text(text, filnamn)`: sparar råtexten först, så att inget går förlorat om
   uppdelningen misslyckas. Returnerar ett id för texten. `filnamn` anges när texten är
   tolkad ur en fil. Claude läser filen och skickar texten; servern tar inte emot filer.
@@ -39,6 +40,11 @@ bolagets ärendebank. Senare frågar Emil "vad var det där med hotellet?", får
   servern kontrollerar dem mot råtexten enligt `minne/arenden`. Svaret innehåller
   ärendena och det som inte täcktes. Ärendena sparas direkt, utan godkännande, och
   går att rätta i efterhand. Otäckt text visas alltid för Emil.
+- Claude pekar ut ett källstycke med citat, inte med positioner: `från` är styckets början
+  och `till` dess slut, eller bara `från` för ett kort stycke. Servern räknar ut
+  positionerna. Antalet blanksteg och radbrytningar behöver inte stämma. Ett citat som
+  inte finns ger felet `QUOTE_NOT_FOUND`, och ett som finns på flera ställen
+  `QUOTE_AMBIGUOUS`.
 - Claude söker bland befintliga ärenden före uppdelningen. Gäller ett stycke ett ärende
   som redan finns läggs det till som en anteckning i stället för ett nytt ärende.
 - `sok_arenden(fråga, filter)`: högst 10 träffar med nummer, titel, status och
@@ -46,6 +52,8 @@ bolagets ärendebank. Senare frågar Emil "vad var det där med hotellet?", får
 - `visa_arende(nummer)`: allt om ärendet, med källtext och historik.
 - `uppdatera_arende(nummer, ...)`: anteckning, status, nästa steg, metadata eller
   koppling till en verifikation.
+- `koppla_arenden(nummer, annat_nummer)`: kopplar ihop två ärenden åt båda hållen.
+- Källtext lämnas i ett eget fält, skilt från det som appen själv säger.
 - Vid flera rimliga träffar visar Claude dem och frågar vilken Emil menar.
 - Inget verktyg tar tenant-id. En inklistrad text hör till sessionens bolag. Verkar
   ett stycke gälla ett annat bolag säger Claude det i stället för att flytta det.
@@ -56,4 +64,5 @@ bolagets ärendebank. Senare frågar Emil "vad var det där med hotellet?", får
 - Att ta emot eller spara originalfiler.
 - Att bokföra det ett ärende leder till. Det går via `mcp/forslagsverktyg`.
 - Att agenten själv utreder öppna ärenden (`agenter/fler-grafer`).
+- Att lista texter som har lagts in men aldrig delats upp.
 - Påminnelser och en samlad vy över flera bolag.
