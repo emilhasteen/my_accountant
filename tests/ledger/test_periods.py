@@ -303,6 +303,9 @@ def test_a_year_cannot_follow_one_where_the_obligation_ceased() -> None:
         ("AB", date(2026, 3, 17), date(2026, 12, 31), YearDeviation.CHANGED),
         ("AB", date(2026, 3, 1), date(2026, 12, 30), YearDeviation.CHANGED),
         ("AB", date(2026, 3, 17), date(2027, 3, 16), None),
+        # A changed year is at most eighteen months, and a last one shorter than twelve.
+        ("AB", date(2026, 1, 1), date(2027, 7, 31), YearDeviation.CHANGED),
+        ("AB", date(2026, 1, 1), date(2026, 12, 31), YearDeviation.CEASED),
         # A sole trader's year ends with the calendar year unless the obligation ceases.
         ("EF", date(2026, 3, 17), date(2027, 2, 28), YearDeviation.STARTED),
         ("EF", date(2026, 3, 1), date(2026, 8, 15), YearDeviation.CEASED),
