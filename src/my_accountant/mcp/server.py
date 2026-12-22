@@ -118,8 +118,10 @@ async def call_api(
 ) -> dict[str, Any]:
     """Call an endpoint of the company of the connection, as the user of the connection.
 
-    ``path`` is relative to ``/bolag/{tenant_id}/api``. The answer gets the name of
-    the company in ``bolag``. An error becomes a ``ToolError`` that Claude can read.
+    ``path`` is relative to ``/bolag/{tenant_id}/api``. Put only numbers and UUIDs in
+    it, never text from Claude. The endpoint must answer with a JSON object, which
+    gets the name of the company in ``bolag``. An error becomes a ``ToolError`` that
+    Claude can read.
     """
     request = ctx.request_context.request
     if request is None:
@@ -140,7 +142,7 @@ async def call_api(
         if call_id is not None:
             headers["Idempotency-Key"] = call_id
         response = await client.request(method, path, json=json, params=params, headers=headers)
-    return {"bolag": company["bolag"], **_answer(response)}
+    return {**_answer(response), "bolag": company["bolag"]}
 
 
 async def which_company(ctx: Context) -> dict[str, Any]:
