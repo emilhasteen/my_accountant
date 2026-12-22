@@ -244,11 +244,22 @@ def _(ctx: Ctx) -> None:
     ctx.seen = list(ctx.read(lambda copy: copy.vouchers(Y2026), other))
 
 
-TENANT_TABLES = ["vouchers", "voucher_rows", "financial_years", "ledger_state", "tenants"]
+TENANT_TABLES = [
+    "tenants",
+    "ledger_state",
+    "financial_years",
+    "vouchers",
+    "voucher_rows",
+    "current_vouchers",
+    "outbox",
+    "outbox_rows",
+    "outbox_receipts",
+]
 
 
 @when("verifikationerna läses utan att bolag är angivet")
 def _(ctx: Ctx) -> None:
+    ctx.confirm(ctx.queue(approved()), "A13")
     for role in (ctx.db.app, ctx.db.sync):
         with role.connect() as conn:
             for table in TENANT_TABLES:
@@ -407,15 +418,45 @@ def test_a_year_that_was_shortened_in_fortnox_can_still_be_fetched(ctx: Ctx) -> 
     assert ctx.read(lambda copy: list(copy.vouchers(shorter))) == [moved]
 
 
+MERGED_YEARS = (
+    replace(Y2025, end=date(2026, 6, 30), deviation=YearDeviation.CHANGED),
+    FinancialYear(date(2026, 7, 1), date(2027, 6, 30), CompanyForm.AB),
+)
+
+
 def test_a_year_that_is_gone_from_fortnox_is_gone_from_the_copy(ctx: Ctx) -> None:
     ctx.fetch(fetched("A12"))
-    changed = FinancialYear(date(2026, 7, 1), date(2027, 6, 30), CompanyForm.AB)
-    longer = replace(Y2025, end=date(2026, 6, 30), deviation=YearDeviation.CHANGED)
-    ctx.save(snapshot(years=(longer, changed)))
-    assert ctx.read(lambda copy: copy.financial_years()) == (longer, changed)
-    ctx.queue(approved())
+    ctx.save(snapshot(years=MERGED_YEARS))
+    number = VoucherNumber.parse("A12")
+    assert ctx.read(lambda copy: copy.financial_years()) == MERGED_YEARS
+    assert ctx.read(lambda copy: list(copy.vouchers(Y2026))) == []
+    assert ctx.read(lambda copy: copy.find(Y2026, number)) is None
+    assert ctx.read(lambda copy: copy.balances(Y2026)) == {}
     ctx.fetch()
     assert ctx.read(lambda copy: copy.financial_years()) == YEARS
+    assert ctx.read(lambda copy: list(copy.vouchers(Y2026))) == []
+
+
+def test_the_queue_follows_a_change_of_financial_years(ctx: Ctx) -> None:
+    ctx.save(
+        snapshot(replace(fetched("A12", Y2025), financial_year=MERGED_YEARS[0]), years=MERGED_YEARS)
+    )
+    entry = ctx.queue(approved(booking_date=date(2026, 3, 14)))
+    ctx.fetch(fetched("A12", Y2025))
+    ctx.confirm(entry, "A12")
+    assert [waiting.id for waiting in ctx.pending()] == [entry.id]
+    ctx.fetch(fetched("A12", Y2026))
+    assert ctx.pending() == []
+
+
+def test_the_same_number_can_be_confirmed_in_two_years(ctx: Ctx) -> None:
+    ctx.fetch()
+    ctx.confirm(ctx.queue(approved(booking_date=date(2025, 3, 14))), "A12")
+    ctx.confirm(ctx.queue(approved(booking_date=date(2026, 3, 14))), "A12")
+    assert len(ctx.pending()) == 2
+    ctx.fetch(fetched("A12", Y2025))
+    [waiting] = ctx.pending()
+    assert waiting.voucher.booking_date.year == 2026
 
 
 def test_a_complete_fetch_removes_what_is_gone_from_fortnox(ctx: Ctx) -> None:
