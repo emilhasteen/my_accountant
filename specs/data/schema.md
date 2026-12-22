@@ -1,37 +1,79 @@
 ---
 id: data/schema
-titel: Postgres-schema med RLS och append-only journal
-status: utkast
+titel: Postgres med RLS, kopia av Fortnox och kö dit
+status: klar för bygg
 beroenden: [karna/rattelse, karna/perioder]
 äger:
   - src/my_accountant/db/**
-  - migrations/**
+  - migrations/env.py
+  - migrations/script.py.mako
+  - migrations/versions/0001_kopia.py
+  - alembic.ini
   - tests/db/**
-kontext: [docs/adr/0003-postgres-rls-per-tenant.md, docs/arkitektur.md]
+kontext:
+  - docs/adr/0003-postgres-rls-per-tenant.md
+  - docs/adr/0008-egen-postgres-i-sverige.md
+  - docs/adr/0009-fortnox-ar-master.md
+  - docs/ordlista.md
 ensam: true
 ---
 
-# Databasschemat
+# Databasen
 
 ## Mål
 
-Tabeller för tenants, räkenskapsår, verifikationer, rader, underlag, förslag,
-godkännanden, outbox och ärenden (`minne/arenden`), med `tenant_id` och RLS-policy
-på varje tabell.
-Verifikationstabellen är append-only för applikationens roll.
+En kopia av bokföringen i Fortnox och en kö med godkända verifikationer på väg dit.
+Fortnox är master: bara hämtningen skriver i kopian, och den kan alltid byggas om.
+Varje tabell har `tenant_id` och RLS-policy.
 
 ## Checklista
 
-- Vem: API:t och agentgraferna via kärnan.
-- Lagregler: BFL 5 kap. 5 § (rättelse), 5 kap. 11 § (behandlingshistorik).
-- Oåterkalleligt: migreringar i produktion.
-- Kalendern (`mcp/kalender`): tabeller för avbockningar och egna aktiviteter.
-- Test: Testcontainers med riktig Postgres. `UPDATE` och `DELETE` på verifikationer
-  nekas för applikationsrollen.
+- Vem: hämtningen (`fortnox/hamtning`) skriver kopian, workern (`fortnox/outbox`)
+  tömmer kön, och resten av appen läser.
+- Startar: varje hämtning, läsning och köad verifikation.
+- Bolagsformer: AB och enskild firma.
+- Bokföringsmetod: kolumnen kommer med `karna/bokforingsmetod`.
+- Lagregler: BFL 5 kap. 11 § (behandlingshistorik: vem och när på varje rad i kön).
+  Arkiveringen av bokföringen sker i Fortnox.
+- Oåterkalleligt: migreringar i produktion. Noden kör dem bara mot testdatabaser.
+- Test: scenarierna mot riktig Postgres i Testcontainers, med appens roller och aldrig
+  en superuser. Egenskapstest: slumpade verifikationer är likadana efter att ha
+  sparats och lästs, och en upprepad hämtning ändrar ingenting.
 
-## Öppna frågor
+## Gränssnitt
 
-1. Supabase eller egen drift? A) egen Postgres i Sverige (rekommenderas för
-   arkivkraven), B) Supabase i EU-region.
-2. Verifikationsnummer: A) egen serie per tenant och år, speglad mot Fortnox
-   (rekommenderas), B) bara Fortnox nummer.
+- Roller: `app` läser kopian och skriver i kön. `sync` skriver i kopian. Ingen av dem
+  har `BYPASSRLS`, och databasen nekar `app` att skriva i kopian.
+- `tenant_session(engine, tenant_id)`: en transaktion där RLS bara visar bolagets
+  rader. Utan den syns inga rader. Tenant kommer från den autentiserade sessionen.
+- `VoucherNumber(series, number)`: satt av Fortnox, till exempel `A12`, `L5` eller
+  `D4`. `parse("A12")` och `str`. Unikt per bolag och räkenskapsår.
+- `FetchedVoucher`: `financial_year`, `number`, `booking_date`, `description`, `rows`.
+  Den får sakna motpart och underlag, för kopian återger det som står i Fortnox. En
+  verifikation som inte balanserar avvisas som ett fel i hämtningen.
+- `LedgerCopy`:
+  - `save(snapshot)`: räkenskapsår, `locked_through` (låst till och med) och
+    verifikationer, i en transaktion. Samma innehåll igen ändrar ingenting. Har en
+    verifikation ändrats i Fortnox gäller den nya, och den tidigare sparas som historik.
+  - `vouchers(financial_year)`, `find(financial_year, number)`, `balances(...)`,
+    `locked_through()` och `last_fetched_at()`.
+- `Outbox`:
+  - `queue(voucher, approved_by) -> OutboxEntry`: bara en giltig `Voucher` ur kärnan.
+    Ligger bokföringsdagen i en låst period eller utanför räkenskapsåren avvisas den.
+  - `confirm(entry_id, number)`: Fortnox har tagit emot den. Kan bara göras en gång.
+  - `pending()`: köade och ännu inte hämtade. De ingår aldrig i kopians saldon.
+- Belopp är `bigint` i öre.
+
+## Egna migreringar i andra noder
+
+En nod som behöver tabeller äger sin migrering, `migrations/versions/*_<nod>.py`, och
+har `ensam: true`. Hjälpfunktionen `tenant_table` i `db/` skapar en tabell med
+`tenant_id` och RLS-policy.
+
+## Utanför
+
+- Tabeller för ärenden (`minne/arenden`), kalendern (`mcp/kalender`), förslag och
+  godkännanden (`mcp/forslagsverktyg`) och användare med roller (`api/grund`).
+- Anropen till Fortnox (`fortnox/hamtning`, `fortnox/outbox`).
+- Drift, säkerhetskopior och val av leverantör i Sverige.
+- pgTAP-tester för varje tabell (`data/rls-tester`).

@@ -1,7 +1,7 @@
 # my_accountant
 
 Agentisk bokföringsapp för svenska bolag (AB och enskild firma). LLM:en föreslår,
-den deterministiska kärnan avgör. Fortnox är den legala huvudboken.
+den deterministiska kärnan avgör. Fortnox är master, databasen är en kopia.
 
 Den här filen är ett index. Läs bara de filer som din uppgift behöver.
 
@@ -31,7 +31,8 @@ Den här filen är ett index. Läs bara de filer som din uppgift behöver.
    `klar för bygg` byggs. Vaga önskemål blir först ett utkast (`/bygg ny`).
 3. **Kärnan är domaren.** Ingen LLM räknar moms, saldon eller balans. Det gör kod.
 4. **Pengar är heltal i öre** (eller `Decimal`), aldrig `float`.
-5. **Journalen är append-only.** Rättelse sker med en ny verifikation (BFL 5 kap. 5 §).
+5. **Fortnox är master.** Databasen är en kopia som bara hämtningen skriver. Nya
+   verifikationer köas till Fortnox. Rättelse sker med en ny verifikation (BFL 5 kap. 5 §).
 6. **Tenant kommer från sessionen**, aldrig från en parameter som en LLM fyller i.
 7. **Oåterkalleliga steg** (bokföring i Fortnox, låsning av period) ligger sist i
    varje flöde, bakom ett aktivt godkännande.

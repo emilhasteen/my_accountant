@@ -1,6 +1,6 @@
 # 0001: Fortnox är den legala huvudboken
 
-Status: föreslagen
+Status: ersatt av 0009
 
 ## Sammanhang
 

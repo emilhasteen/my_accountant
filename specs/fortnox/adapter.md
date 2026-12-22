@@ -10,7 +10,7 @@ beroenden: [api/grund]
   - src/my_accountant/fortnox/models.py
   - tests/fortnox/test_client.py
   - tests/fortnox/cassettes/**
-kontext: [docs/adr/0001-fortnox-legal-huvudbok.md, docs/arkitektur.md]
+kontext: [docs/adr/0009-fortnox-ar-master.md, docs/arkitektur.md]
 ensam: false
 ---
 

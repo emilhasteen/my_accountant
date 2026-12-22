@@ -1,7 +1,7 @@
 ---
 id: karna/perioder
 titel: Räkenskapsår, perioder och låsning
-status: klar för bygg
+status: byggd
 beroenden: [karna/rattelse]
 äger:
   - src/my_accountant/ledger/company.py
@@ -50,7 +50,7 @@ emot nya verifikationer; en rättelse av något i en låst period bokförs i en 
 - `FinancialYear.periods()` i datumordning. Första och sista perioden kan vara
   kortare än en månad.
 - `AccountingPeriods(years)`: ett bolags räkenskapsår i följd, utan glapp eller
-  överlapp (`ValueError`).
+  överlapp (`ValueError`). Inget år får följa på ett år med `CEASED`.
   - `lock(period)` och `lock_year(year)`. Perioder låses i ordning inom sitt
     räkenskapsår, annars `ValueError`. Ett nytt år får låsas period för period medan
     det förra väntar på bokslut. Det finns ingen metod för att låsa upp.
@@ -62,7 +62,8 @@ emot nya verifikationer; en rättelse av något i en låst period bokförs i en 
 
 ## Utanför
 
-- Spärren i databasen (`data/schema`), som anropar samma regel vid varje bokföring.
+- Var låsningen sparas. Fortnox är master för låsta perioder (ADR 0009), och
+  `data/schema` anropar `check` innan en verifikation köas.
 - Tillstånd från Skatteverket: omläggning till brutet år (BFL 3 kap. 6 §) och annat
   tolvmånadersår för enskild firma (3 kap. 2 §).
 - Gemensamt räkenskapsår i en koncern (BFL 3 kap. 5 §).
