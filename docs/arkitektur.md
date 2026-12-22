@@ -58,6 +58,10 @@ Företagsprofiler är körtidsdata i databasen, aldrig filer i repot.
 
 ## Modeller i appen
 
-Claude Opus 5.5 för planering och svåra bedömningar, Claude Sonnet 5.5 eller
+Claude Opus 5.6 för planering och svåra bedömningar, Claude Sonnet 5.6 eller
 Haiku 5.5 för extraktion och klassning i volym. Modellvalet ligger i
 konfiguration, så att evals avgör.
+
+Opus 5.6 kräver att Anthropic lagrar indata och utdata i 30 dagar. Ett vanligt
+API-konto uppfyller kravet. Lova därför ingen kund noll datalagring utan att först
+byta modell eller få Anthropics godkännande.
