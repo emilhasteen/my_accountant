@@ -1,13 +1,13 @@
 ---
 id: drift/server
-titel: Appen körs på en server i Sverige som Claude når
+titel: Appen körs på Fly.io så att Claude når den
 status: utkast
 beroenden: [mcp/server, mcp/arenden]
 äger:
   - drift/**
   - src/my_accountant/admin.py
   - tests/drift/**
-kontext: [docs/arkitektur.md, docs/adr/0008-egen-postgres-i-sverige.md, docs/adr/0012-extern-inloggning.md, docs/adr/0014-en-server-i-sverige.md]
+kontext: [docs/arkitektur.md, docs/adr/0012-extern-inloggning.md, docs/adr/0014-fly-i-frankfurt.md, docs/adr/0015-appen-ar-aldrig-master.md]
 ensam: false
 ---
 
@@ -15,80 +15,73 @@ ensam: false
 
 ## Mål
 
-Appen körs på en server i Sverige med en publik adress, så att Emil kan ansluta Claude
-till sina bolag. Går servern sönder går allt som bara finns i appen att återställa ur en
-säkerhetskopia, så som det var när kopian togs. UpCloud och Auth0 är förslag tills ADR 0014 är accepterad.
+Appen körs på Fly.io i Frankfurt med en publik adress, så att Emil kan ansluta Claude till
+sina bolag. Går databasen sönder går den att återställa så som den var när den senaste
+säkerhetskopian togs.
 
 ## Checklista
 
-- Vem: Emil, som beställer, startar och uppdaterar. Claude ansluter.
-- Startar: ett kommando på servern. Säkerhetskopian går på schema varje natt.
+- Vem: Emil, som startar och uppdaterar. Claude ansluter.
+- Startar: ett kommando från Emils dator. Säkerhetskopian går på schema varje natt.
 - Bolagsformer: AB och enskild firma, samma beteende.
 - Bokföringsmetod: berörs inte.
-- Lagregler: uppgifter som kan vara räkenskapsinformation förvaras i Sverige, även i
-  kopiorna (BFL 7 kap. 2 §, se ADR 0008).
+- Lagregler: databasen är en arbetskopia och räkenskaperna finns i Fortnox (ADR 0015). Vad
+  som måste förvaras i Sverige, och antagandet att stämma av, står i ADR 0014.
 - Oåterkalleligt: att återställa en kopia över en databas i drift och att radera kopior.
-  Återställningen vägrar om databasen inte är tom. Att beställa, uppdatera
-  och ändra i produktion kräver alltid Emils godkännande.
-- Test: scenarierna körs mot samma containrar som i drift, utan leverantörens konto.
+  Återställningen vägrar om databasen inte är tom. Varje ändring i produktion kräver Emils
+  godkännande.
+- Test: scenarierna körs mot samma containrar som i drift, utan ett konto hos Fly.
 
 ## Gränssnitt
 
-- `drift/compose.yaml`: tre containrar. En webbserver med automatiskt certifikat, appen
-  (`my_accountant.mcp.server:create`) och Postgres 17. Bara webbservern nås utifrån, på
-  port 443 och på port 80 för certifikatet.
+- Två containrar i `fra`: appen (`my_accountant.mcp.server:create`) och Postgres 17 med en
+  disk. Fly sköter certifikatet. Databasen har ingen publik adress.
 - Appen loggar in i databasen med en användare som bara har rollen `app`. Migreringar
-  körs av en egen användare innan den nya versionen startar. Misslyckas de fortsätter den
-  gamla versionen.
-- Hemligheter ligger i en fil på servern som bara dess administratör kan läsa. De ligger
-  aldrig i repot, som är publikt, och aldrig i loggen.
+  körs av en egen användare utan superuser, innan den nya versionen tar över. Misslyckas de
+  fortsätter den gamla versionen.
+- Hemligheter ligger i Flys hemligheter, aldrig i repot, som är publikt, och aldrig i loggen.
 - `python -m my_accountant.admin bolag <namn>` lägger till ett bolag och skriver ut dess
   adress. `... medlem <bolag> <användar-id> <roll>` ger en användare en roll. Id:t är det
-  som Claude visar i felet `NOT_A_MEMBER`. Kommandona körs på servern, aldrig av en LLM.
-- `drift/kopiera`: en krypterad kopia av databasen varje natt till en annan plats i
-  Sverige. Nyckeln för att läsa kopiorna finns inte på servern, så att den som tar sig in
-  där inte kan läsa dem.
-- `drift/aterstall <kopia>`: återställer till en tom databas och kontrollerar att
-  migreringsversionen och antalet rader stämmer med kopian.
-- `drift/README.md`: steg för steg från tom server till ansluten Claude, och hur en
-  återställning går till.
+  som Claude visar i felet `NOT_A_MEMBER`. Kommandona körs av Emil, aldrig av en LLM.
+- `drift/kopiera`: en krypterad `pg_dump` varje natt till en lagring utanför Fly. Nyckeln
+  för att läsa kopiorna finns inte hos Fly.
+- `drift/aterstall <kopia>`: återställer till en tom databas, skapar om databasens
+  användare och kontrollerar att migreringsversionen och antalet rader stämmer. Samma
+  kommando används för att flytta till en annan leverantör.
+- `drift/README.md`: steg för steg från inget till ansluten Claude, och hur en
+  återställning och en flytt går till.
 - Emil får veta om appen inte svarar eller om den senaste kopian är äldre än två dygn.
 
 ## Konton som Emil skapar
 
-Inget av detta görs av appen eller av Claude. Det som är gratis kommer först, så att
-inställningarna för inloggningen är kontrollerade innan något beställs.
-
-1. **Auth0**, gratis, med region EU. Välj regionen när tenanten skapas.
-2. **En domän**, till exempel en .se-domän, ungefär 290 kr per år.
-3. **UpCloud**, ungefär 200 kr per månad med kopior. Beställs när noden är byggd.
-4. **Lagring för den extra kopian** på en annan plats i Sverige, till exempel Glesys
-   objektlagring, 0,62 kr per GB och månad. Att verifiera: att lagringen ligger i Sverige.
-5. **Claude**: en egen anslutning per bolag. Gratisplanen tillåter bara en.
+1. **Auth0**, gratis, med region EU. Regionen väljs när tenanten skapas.
+2. **Fly.io**: Emil har redan ett konto. Appen får en egen organisation, så att den hålls
+   isär från annat. Ungefär 175 kr per månad.
+3. **Lagring för säkerhetskopiorna** utanför Fly, uppskattningsvis några kronor per månad.
+4. **Claude**: en egen anslutning per bolag. Gratisplanen tillåter bara en.
 
 ## Utanför
 
-- Fler servrar, automatisk växling vid fel och driftsättning utan Emils godkännande.
-- Att ta emot originalfiler (`minne/arendebilagor`).
+- Fler exemplar av databasen, automatisk växling vid fel och uppdatering utan Emils ja.
+- Att bifoga underlag i Fortnox (`fortnox/underlag`).
 - Anslutningen till Fortnox (`fortnox/adapter`).
 
 ## Öppna frågor
 
-1. Vilken leverantör ska servern ligga hos?
-   A) UpCloud i Stockholm (rekommenderas: billigast och dubbelt så mycket minne)
-   B) Glesys i Falkenberg (svenskt bolag, ungefär 135 kr dyrare per månad)
-2. Hur loggar du in?
+1. Vilken adress ska appen ha?
+   A) Flys egen, `<namn>.fly.dev` (rekommenderas nu: gratis och direkt klar; ett byte
+      senare betyder att varje bolag ansluts på nytt i Claude)
+   B) en egen domän från början, ungefär 290 kr per år
+2. Var ska säkerhetskopiorna ligga?
+   A) objektlagring i Sverige, till exempel Glesys (rekommenderas: en annan leverantör
+      och ett annat land än databasen)
+   B) en lagring du redan använder
+3. Hur loggar du in?
    A) lösenordsfritt på Auth0:s gratisnivå (rekommenderas: kostar inget)
    B) lösenord och engångskod, vilket kräver en betald nivå
-3. Vilka får nå servern?
-   A) bara Anthropics adresser, som Claude ansluter från (rekommenderas: ingen annan kan
-      ens försöka; Claude Code på din egen dator når då inte appen)
-   B) alla, med inloggningen som skydd
-4. Hur mycket arbete får gå förlorat om servern går sönder?
-   A) högst ett dygn, med en kopia varje natt (rekommenderas: enkelt, och bokföringen
-      finns i Fortnox)
+4. Hur mycket arbete får gå förlorat om databasen går sönder?
+   A) högst ett dygn, med en kopia varje natt (rekommenderas: räkenskaperna finns i Fortnox)
    B) några minuter, med löpande kopiering av databasens logg
 5. Hur länge sparas kopiorna?
-   A) 30 dagar (rekommenderas: ärenden raderas aldrig i databasen, så kopiorna behöver
-      bara skydda mot haverier)
+   A) 30 dagar (rekommenderas: de skyddar mot haverier och är inget arkiv)
    B) ett år

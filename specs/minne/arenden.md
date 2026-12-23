@@ -30,7 +30,9 @@ från. Kommer innehållet från en fil sparas den tolkade texten, inte filen.
 - Lagregler: uppgifter som behövs för att följa och förstå hur en bokföringspost har
   behandlats är räkenskapsinformation (BFL 1 kap. 2 § 9 c) och ska bevaras till och
   med sjunde året efter kalenderåret då räkenskapsåret avslutades (BFL 7 kap. 2 §).
-  En anteckning i ett ärende kan höra dit. Därför kan ärenden stängas men aldrig raderas.
+  Leder ett ärende till en bokföring hör uppgifterna hemma i Fortnox, bifogade till
+  verifikationen (ADR 0015). Ärendebanken är inget arkiv, men ärenden kan ändå bara
+  stängas och aldrig raderas, så att historiken finns kvar.
 - Oåterkalleligt: inget. Alla ändringar sparas som händelser, och ett stängt ärende
   kan öppnas igen.
 - Test: scenarierna plus invarianter: råtexten är oförändrad efter varje operation,

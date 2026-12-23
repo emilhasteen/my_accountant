@@ -12,7 +12,7 @@ beroenden: [karna/rattelse, karna/perioder]
   - tests/db/**
 kontext:
   - docs/adr/0003-postgres-rls-per-tenant.md
-  - docs/adr/0008-egen-postgres-i-sverige.md
+  - docs/adr/0014-fly-i-frankfurt.md
   - docs/adr/0009-fortnox-ar-master.md
   - docs/ordlista.md
 ensam: true

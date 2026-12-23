@@ -1,6 +1,6 @@
 # 0008: Egen Postgres i Sverige
 
-Status: accepterad
+Status: ersatt av 0014
 
 ## Sammanhang
 

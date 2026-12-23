@@ -36,9 +36,10 @@ Ersätter: NNNN (om någon)
 | [0005](0005-verifiering-i-lager.md) | Verifiering i lager med oberoende orakel | accepterad |
 | [0006](0006-byggloopen.md) | Byggloopen: specheadrar som graf, git som sanning | accepterad |
 | [0007](0007-minne-per-tenant.md) | Minne per tenant i vår data, inte i LangGraphs store | föreslagen |
-| [0008](0008-egen-postgres-i-sverige.md) | Egen Postgres i Sverige | accepterad |
+| [0008](0008-egen-postgres-i-sverige.md) | Egen Postgres i Sverige | ersatt av 0014 |
 | [0009](0009-fortnox-ar-master.md) | Fortnox är master, databasen är en kopia | accepterad |
 | [0010](0010-mallar-ur-instruktioner.md) | Mallar skapas också ur instruktioner | föreslagen |
 | [0011](0011-blankettkompetens-i-databasen.md) | Blankettkompetens växer fram i samtal och sparas i databasen | föreslagen |
 | [0012](0012-extern-inloggning.md) | Inloggning via en extern OAuth-tjänst, en anslutning per bolag | accepterad |
-| [0014](0014-en-server-i-sverige.md) | En server i Sverige hos UpCloud, inloggning på Auth0:s gratisnivå | föreslagen |
+| [0014](0014-fly-i-frankfurt.md) | Drift på Fly.io i Frankfurt med egen Postgres | accepterad |
+| [0015](0015-appen-ar-aldrig-master.md) | Appen är aldrig master för räkenskaperna, underlag bifogas i Fortnox | accepterad |
