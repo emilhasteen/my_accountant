@@ -16,7 +16,9 @@ where the spec is silent, is fixed here:
 - ``visa_verifikation`` answers ``nummer``, ``rakenskapsar``, ``hamtat``,
   ``bokforingsdag``, ``beskrivning``, ``underlag`` and ``rader`` (``konto``,
   ``debet``, ``kredit``, ``text``).
-- ``rakenskapsar`` is an integer, or the last day of the year as text.
+- ``rakenskapsar`` is an integer. Where two years end in the same calendar year it is
+  the last day as text, so that an answer can always be used in the next question.
+- ``till_och_med`` also limits what is on its way to Fortnox.
 """
 
 from __future__ import annotations
@@ -492,6 +494,10 @@ def _(ctx: Ctx, code: str) -> None:
 def _(ctx: Ctx, end: str) -> None:
     assert ctx.post("5010", rakenskapsar=end)["saldo"] == "111,00"
     assert ctx.post("5010", rakenskapsar="2026-12-31")["saldo"] == "222,00"
+    # What an answer says about the year can be used in the next question.
+    named = {hit["rakenskapsar"] for hit in ctx.search(konto="5010")["traffar"]}
+    assert named == {end, "2026-12-31"}
+    assert ctx.show("A1", rakenskapsar=end)["rakenskapsar"] == end
 
 
 @then("finns verifikationen inte")
@@ -600,6 +606,7 @@ def test_at_most_twenty_accounts_at_a_time(ctx: Ctx) -> None:
         ("visa_saldo", {"konton": []}),
         ("visa_saldo", {"konton": ["501"]}),
         ("visa_saldo", {"konton": ["5010-"]}),
+        ("visa_saldo", {"konton": ["5999-5000"]}),
         ("sok_verifikationer", {}),
         ("sok_verifikationer", {"belopp": "tolv kronor"}),
         ("sok_verifikationer", {"konto": "19"}),
@@ -737,6 +744,17 @@ def test_what_is_on_its_way_belongs_to_its_year(ctx: Ctx) -> None:
     assert ctx.post("5010")["pa_vag_till_fortnox"]["belopp"] == "0,00"
     before = ctx.post("5010", rakenskapsar=THIS_YEAR - 1)
     assert (before["saldo"], before["pa_vag_till_fortnox"]["belopp"]) == ("0,00", "40,00")
+
+
+def test_the_last_day_also_limits_what_is_on_its_way(ctx: Ctx) -> None:
+    ctx.save(fetched("A1"))
+    ctx.queue(approved())
+    day = NOW.start + timedelta(days=50)
+    waiting = [
+        ctx.post("5010", till_och_med=until.isoformat())["pa_vag_till_fortnox"]["belopp"]
+        for until in (day - timedelta(days=1), day)
+    ]
+    assert waiting == ["0,00", "40,00"]
 
 
 def test_a_voucher_that_has_been_fetched_is_no_longer_on_its_way(ctx: Ctx) -> None:
