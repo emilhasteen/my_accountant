@@ -166,6 +166,7 @@ def world() -> Iterator[World]:
         "DB_OWNER_PASSWORD": "owner-hemlig",
         "DB_APP_PASSWORD": "app-hemlig",
         "S3_ENDPOINT": f"http://{HOST}:{s3_port}",
+        "S3_REGION": "dc-test1",
         "S3_BUCKET": BUCKET,
         "S3_ACCESS_KEY": "lagring-id",
         "S3_SECRET_KEY": "lagring-hemlig",
