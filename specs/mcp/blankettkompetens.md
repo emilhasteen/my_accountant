@@ -39,14 +39,18 @@ rättar och frågar, och när de är överens sparas definitionen i arkivet.
 - `foresla_falt(definitioner, resonemang)`: ett eller flera fält. Svaret är kärnans
   prövning, regeln i klartext, räkneexemplet uträknat av kärnan och skillnaden mot den
   version som gäller, samt vilka andra fält som påverkas. Inget används ännu.
-- `foresla_parameter(namn, värde, giltighet, källa)`: till exempel statslåneräntan.
+- `foresla_parameter(namn, värde, enhet, giltighet, källa, resonemang)`: till exempel
+  statslåneräntan. Svaret visar även fält som påverkas indirekt.
 - `spara_kompetens(förslag)`: bara efter att Emil har sett förslaget och sagt ja. Sparar
-  exakt det som visades. Flera förslag kan sparas i ett svar.
+  exakt det som visades. Flera förslag kan sparas i ett svar. Servern kan inte kontrollera
+  Emils ja: det styrs av verktygets beskrivning, och allt går att dra tillbaka.
 - `dra_tillbaka(nyckel, version, skäl)` och `exportera_kompetens()`.
 - Resonemanget är en kort sammanfattning av vad ni kom fram till och varför, inte chatten.
 - Definitioner, resonemang och räkneexempel får inte innehålla uppgifter om ett bolag,
   eftersom arkivet är gemensamt. Claude skriver påhittade tal. Servern avvisar
   organisationsnummer, personnummer och sessionens bolagsnamn med `CONTAINS_COMPANY_DATA`.
+  Numren känns igen på kontrollsiffran, med eller utan streck och mellanslag. Namnet känns
+  igen när hela namnet står med, oavsett skiftläge.
 - Servern anropar ingen egen LLM och tar inte emot filer.
 
 ## Ordning att fylla arkivet i
