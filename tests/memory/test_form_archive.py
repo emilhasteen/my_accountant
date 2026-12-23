@@ -746,6 +746,57 @@ def test_a_proposal_that_fails_the_check_is_never_saved(ink2: Ctx) -> None:
     assert ink2.history(key("ink2 1.1")) == []
 
 
+def test_the_code_of_a_form_is_saved_as_in_the_keys_of_its_fields(ctx: Ctx) -> None:
+    proposal = ctx.propose(replace(form_of(*YEAR_2026), code="INK2"))
+    assert proposal.definition == form_of(*YEAR_2026)
+    assert ctx.approve(proposal).definition == form_of(*YEAR_2026)
+    ctx.save(definition_of("ink2 1.1"))
+    for code in ("ink2", "INK2"):
+        assert [version.number for version in ctx.history(code)] == [1]
+        found = ctx.use(lambda a, c=code: a.form(c, P4))
+        assert found is not None and found.definition == form_of(*YEAR_2026)
+        gaps = set(ctx.use(lambda a, c=code: a.gaps(c)))
+        assert gaps == set(form_of().index) - {key("ink2 1.1")}
+
+
+def _checked_with(source: str) -> FormDefinition:
+    checked = (VerifiedPeriod(P4, SOURCE), VerifiedPeriod(YEAR_2026[0], source))
+    return replace(form_of(), verified_periods=checked)
+
+
+@pytest.mark.parametrize(
+    "definition",
+    [
+        replace(rate("0.02"), source=""),
+        replace(rate("0.02"), source="  "),
+        _checked_with(""),
+        _checked_with("  "),
+    ],
+)
+def test_a_parameter_or_a_form_without_a_source_is_never_saved(
+    ctx: Ctx, definition: Definition
+) -> None:
+    proposal = ctx.propose(definition)
+    assert [error.code for error in proposal.errors] == ["MISSING_SOURCE"]
+    assert ctx.refused(lambda a: a.save(proposal.id, EMIL)) == "MISSING_SOURCE"
+    assert ctx.history(RATE) == ctx.history("ink2") == []
+
+
+def test_a_form_that_is_not_checked_for_any_period_needs_no_source(ctx: Ctx) -> None:
+    assert ctx.save(form_of()).number == 1
+
+
+@pytest.mark.parametrize("approved", [True, False], ids=["a version", "only a proposal"])
+def test_an_export_is_only_loaded_into_an_empty_archive(ctx: Ctx, approved: bool) -> None:
+    exported = ctx.use(lambda a: a.export())
+    proposal = ctx.propose(rate("0.02"))
+    if approved:
+        ctx.approve(proposal)
+    before = ctx.use(lambda a: a.export())
+    assert ctx.refused(lambda a: a.load(io.StringIO(exported))) == "NOT_EMPTY"
+    assert ctx.use(lambda a: a.export()) == before
+
+
 def test_the_check_is_made_again_when_saving(ink2: Ctx) -> None:
     proposal = ink2.propose(rated("ink2 4.6a"))
     assert [error.code for error in proposal.errors] == ["UNKNOWN_PARAMETER"]
