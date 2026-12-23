@@ -10,10 +10,11 @@ Egenskap: Appen körs på en server i Sverige som Claude når
     Givet att alla containrar är igång
     När appens databasanvändare granskas
     Så har den bara rollen "app"
+    Och är varken den eller databasens ägare superuser
 
   Scenario: Ett nytt bolag går att ansluta till
     Givet ett bolag som har lagts till med kommandot
-    Och en användare som har fått rollen "ansvarig"
+    Och en användare som har fått rollen "ansvarig" med kommandot
     När Claude ansluter till adressen som skrevs ut
     Så visar verktyget "vilket_bolag" bolagets namn
 
@@ -22,6 +23,12 @@ Egenskap: Appen körs på en server i Sverige som Claude når
     Och en krypterad kopia av databasen
     När kopian återställs till en tom databas
     Så finns ärendet kvar med anteckningen
+    Och kan appen läsa det men inget annat bolags
+
+  Scenario: En kopia går inte att läsa utan nyckeln
+    Givet ett ärende med en anteckning
+    När en krypterad kopia av databasen sparas i lagringen
+    Så innehåller filen inte anteckningen
 
   Scenario: En återställning skriver aldrig över en databas som används
     Givet en databas med ett ärende
@@ -29,11 +36,11 @@ Egenskap: Appen körs på en server i Sverige som Claude når
     Så avbryts återställningen
     Och är ärendet oförändrat
 
-  Scenario: Databasen går att flytta till en annan leverantör
-    Givet en tom Postgres där ägaren inte är superuser
-    När migreringarna körs och en kopia återställs dit
-    Så finns ärendena kvar
-    Och bolagen är fortfarande skilda från varandra
+  Scenario: En misslyckad kopiering tar inte bort gamla kopior
+    Givet en kopia som är 40 dagar gammal
+    När kopieringen misslyckas
+    Så finns den gamla kopian kvar
+    Och skickas ingen signal till övervakningen
 
   Scenario: En misslyckad migrering stoppar uppdateringen
     Givet att en version av appen är igång

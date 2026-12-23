@@ -1,7 +1,7 @@
 ---
 id: drift/server
 titel: Appen körs på en server i Sverige som Claude når
-status: utkast
+status: klar för bygg
 beroenden: [mcp/server, mcp/arenden]
 äger:
   - drift/**
@@ -22,7 +22,7 @@ säkerhetskopian togs. Leverantören går att byta utan att ändra något i `dri
 ## Checklista
 
 - Vem: Emil, som startar och uppdaterar. Claude ansluter.
-- Startar: ett kommando på servern. Säkerhetskopian går på schema varje natt.
+- Startar: ett kommando på servern. Säkerhetskopian och kontrollen går på schema.
 - Bolagsformer: AB och enskild firma, samma beteende.
 - Bokföringsmetod: berörs inte.
 - Lagregler: räkenskaperna finns i Fortnox (ADR 0015). Appens databas och dess kopior
@@ -35,62 +35,54 @@ säkerhetskopian togs. Leverantören går att byta utan att ändra något i `dri
 
 ## Gränssnitt
 
-- `drift/compose.yaml`: tre containrar på en tom Linuxserver. En webbserver med automatiskt
-  certifikat, appen (`my_accountant.mcp.server:create`) och Postgres 17. Bara webbservern
-  nås utifrån, på port 443 och på port 80 för certifikatet.
-- Allt som skiljer leverantörerna åt är inställningar: serverns adress samt adress, namn
-  och nycklar för en S3-kompatibel lagring. Ingen fil i `drift/` nämner en leverantör,
-  utom beställningsstegen i `drift/README.md`.
+- `drift/compose.yaml`: tre containrar på en Linuxserver med Ubuntu. En webbserver med
+  automatiskt certifikat, appen (`my_accountant.mcp.server:create`) och Postgres 17. Bara
+  webbservern nås utifrån, på port 443 och på port 80 för certifikatet.
+- Allt som skiljer leverantörerna åt är inställningar: appens adress och en S3-kompatibel
+  lagring. Ingen fil i `drift/` nämner en leverantör, utom `drift/README.md`.
+- `drift/exempel.env` visar varje inställning. Den riktiga filen ligger på servern och kan
+  bara läsas av dess administratör. Hemligheter ligger aldrig i repot, som är publikt, och
+  aldrig i loggen.
 - Appen loggar in i databasen med en användare som bara har rollen `app`. Migreringar
-  körs av en egen användare utan superuser, innan den nya versionen tar över. Misslyckas de
-  fortsätter den gamla versionen.
-- Hemligheter ligger i en fil på servern som bara dess administratör kan läsa. De ligger
-  aldrig i repot, som är publikt, och aldrig i loggen.
-- `python -m my_accountant.admin bolag <namn>` lägger till ett bolag och skriver ut dess
-  adress. `... medlem <bolag> <användar-id> <roll>` ger en användare en roll. Id:t är det
-  som Claude visar i felet `NOT_A_MEMBER`. Kommandona körs av Emil, aldrig av en LLM.
-- `drift/kopiera`: en krypterad `pg_dump` varje natt till lagringen på en annan ort i
-  Sverige. Nyckeln för att läsa kopiorna finns inte på servern.
-- `drift/aterstall <kopia>`: återställer till en tom databas, skapar om databasens
-  användare och kontrollerar att migreringsversionen och antalet rader stämmer. Samma
-  kommando används för att byta leverantör.
+  körs av databasens ägare, som inte är superuser.
+- `drift/uppdatera`: bygger den nya versionen, migrerar och byter sedan. Misslyckas
+  bygget eller migreringen fortsätter den gamla versionen. Samma kommando används första
+  gången.
+- `python -m my_accountant.admin <namn>` lägger till ett bolag och skriver ut dess id och
+  adress. Roller ges med kommandot som redan finns, `python -m my_accountant.api.members`,
+  och användarens id är det som Claude visar i felet `NOT_A_MEMBER`. `drift/admin` kör
+  båda på servern. Emil kör dem, aldrig en LLM.
+- `drift/kopiera`: en krypterad `pg_dump` till lagringen på en annan ort i Sverige, varje
+  natt. Servern har bara nyckeln för att kryptera. När en ny kopia är sparad tas kopior
+  äldre än 30 dagar bort, aldrig annars.
+- `drift/aterstall`: läser en dekrypterad kopia och återställer den till en tom databas,
+  antingen allt eller inget. Skriver ut migreringsversionen och antalet rader per tabell.
+  Nyckeln för att läsa kopian behöver aldrig finnas på servern. Samma kommando används för
+  att byta leverantör.
+- `drift/kontrollera`: ser till att appen svarar på sin publika adress och att databasen
+  är igång, var femte minut.
+- Lyckas kontrollen eller kopian skickas en signal till en övervakningstjänst, som
+  meddelar Emil när signalen uteblir. Signalen innehåller inga uppgifter.
 - `drift/README.md`: steg för steg från tom server till ansluten Claude, och hur en
-  återställning och ett byte av leverantör går till.
-- Emil får veta om appen inte svarar eller om den senaste kopian är äldre än två dygn.
+  återställning, ett byte av nyckel och ett byte av leverantör går till.
 
 ## Konton som Emil skapar
 
 Det som är gratis kommer först, så att inställningarna för inloggningen är kontrollerade
 innan något beställs.
 
-1. **Auth0**, gratis, med region EU. Regionen väljs när tenanten skapas.
-2. **En domän**, till exempel en .se-domän, ungefär 290 kr per år.
-3. **Glesys**, för lagringen av databaskopiorna i Falkenberg, någon krona per månad.
-4. **UpCloud** i Stockholm, ungefär 200 kr per månad. Beställs när noden är byggd. Blir
-   valet Glesys även för servern behövs inte det här kontot.
-5. **Claude**: en egen anslutning per bolag. Gratisplanen tillåter bara en.
+1. **Auth0**, gratis, med region EU och lösenordsfri inloggning. Regionen väljs när
+   tenanten skapas.
+2. **En övervakningstjänst** som larmar när en signal uteblir, till exempel
+   healthchecks.io.
+3. **Glesys**, för lagringen av databaskopiorna i Falkenberg.
+4. **UpCloud** i Stockholm, en server med Ubuntu och 4 GB minne, ungefär 200 kr per månad.
+5. **En underdomän** till en domän som Emil redan har: en enda ny DNS-post som pekar på
+   servern. Domänens övriga poster används av annat och rörs aldrig.
+6. **Claude**: en egen anslutning per bolag. Gratisplanen tillåter bara en.
 
 ## Utanför
 
 - Fler servrar, automatisk växling vid fel och uppdatering utan Emils ja.
 - Att bifoga underlag i Fortnox (`fortnox/underlag`).
 - Anslutningen till Fortnox (`fortnox/adapter`).
-
-## Öppna frågor
-
-1. Vilken leverantör ska servern ligga hos?
-   A) UpCloud i Stockholm (rekommenderas: ungefär 135 kr billigare per månad och dubbelt
-      så mycket minne, men bolaget är finskt)
-   B) Glesys (svenskt bolag)
-2. Vilken domän ska appen ha?
-   A) en ny .se-domän
-   B) en underdomän till en domän du redan har (rekommenderas om du har en: kostar inget)
-3. Hur loggar du in?
-   A) lösenordsfritt på Auth0:s gratisnivå (rekommenderas: kostar inget)
-   B) lösenord och engångskod, vilket kräver en betald nivå
-4. Hur mycket arbete får gå förlorat om servern går sönder?
-   A) högst ett dygn, med en kopia varje natt (rekommenderas: räkenskaperna finns i Fortnox)
-   B) några minuter, med löpande kopiering av databasens logg
-5. Hur länge sparas kopiorna?
-   A) 30 dagar (rekommenderas: de skyddar mot haverier och är inget arkiv)
-   B) ett år
