@@ -53,7 +53,7 @@ Tools:
 
 ``CONTAINS_COMPANY_DATA`` is checked in every text of a definition, reasoning, example
 and reason: the session's company name in any case, and organisation and personal
-numbers with and without the hyphen. Nothing of a refused call is kept.
+numbers with and without a hyphen or blanks. Nothing of a refused call is kept.
 """
 
 from __future__ import annotations
@@ -61,6 +61,7 @@ from __future__ import annotations
 import io
 import json
 import re
+import unicodedata
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -719,6 +720,16 @@ def test_what_builds_on_a_field_is_named(ink2: Ctx) -> None:
     assert ink2.propose_one(field_json(rubrik="Ny"))["paverkar"] == ["ink2 4.15"]
 
 
+def test_what_builds_on_a_parameter_is_named_also_indirectly(ink2: Ctx) -> None:
+    rule = {"produkt": [{"tal": "1000"}, {"parameter": RATE}]}
+    example = {"parametrar": {RATE: "0,02"}, "resultat": "20"}
+    ink2.save(ink2.propose_one(field_json(regel=rule, rakneexempel=[example])))
+    uses = {"falt": "ink2 4.6a", "foregaende_ar": False}
+    example = {"falt": {"ink2 4.6a": "7"}, "resultat": "7"}
+    ink2.save(ink2.propose_one(field_json("ink2 4.15", regel=uses, rakneexempel=[example])))
+    assert ink2.propose_parameter()["paverkar"] == ["ink2 4.6a", "ink2 4.15"]
+
+
 def test_a_withdrawn_version_stops_applying_but_stays_in_the_history(ink2: Ctx) -> None:
     ink2.save(ink2.propose_one(field_json(rubrik="Första")))
     ink2.save(ink2.propose_one(field_json(rubrik="Andra"), reasoning="Rubriken var fel."))
@@ -850,6 +861,36 @@ def test_company_data_is_never_kept(ink2: Ctx, secret: str) -> None:
         code = ink2.refused("foresla_parameter", **parameter_args(**changes))
         assert code == "CONTAINS_COMPANY_DATA"
     assert ink2.exported() == before
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "556036 0793",
+        "556036 - 0793",
+        "556036\u00a00793",
+        "556036\u22120793",
+        "SE 556036-0793 01",
+        "19811218 9876",
+    ],
+)
+def test_a_number_is_recognised_however_it_is_written(ink2: Ctx, written: str) -> None:
+    arguments = {"definitioner": [field_json()], "resonemang": f"Se {written}."}
+    assert ink2.refused("foresla_falt", **arguments) == "CONTAINS_COMPANY_DATA"
+
+
+def test_the_name_is_recognised_however_its_letters_are_encoded(ink2: Ctx) -> None:
+    name = "Ångström & Öberg AB"
+    with ink2.server.db.owner.begin() as conn:
+        conn.execute(
+            text("UPDATE tenants SET name = :name WHERE tenant_id = :id"),
+            {"name": name, "id": ink2.tenant},
+        )
+    decomposed = unicodedata.normalize("NFD", name)
+    assert decomposed != name
+    for said in (name, decomposed, name.replace(" ", "\n")):
+        arguments = {"definitioner": [field_json()], "resonemang": f"Som för {said}."}
+        assert ink2.refused("foresla_falt", **arguments) == "CONTAINS_COMPANY_DATA"
 
 
 def test_a_reason_for_withdrawal_may_not_hold_company_data(ink2: Ctx) -> None:
