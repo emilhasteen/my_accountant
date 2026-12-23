@@ -112,8 +112,11 @@ i månaden utan nya ändringar, så hämtas säkerhetsrättningar till databasen
 
 ## Återställ
 
-Databasen måste vara tom. Skriptet vägrar annars. På en ny server: gör steg 5 med samma
-`.env`, men kör inte `./uppdatera` än. Sedan på din egen dator:
+Databasen måste vara tom. Skriptet vägrar annars. På en ny server:
+
+1. Gör steg 5 med samma `.env`, men stanna före `./uppdatera`. Lägg inte till någon
+   DNS-post: ändra den som finns så att den pekar på den nya servern.
+2. Hämta och återställ kopian från din egen dator:
 
 ```
 ssh root@<server> /opt/bok/drift/hamta
@@ -122,11 +125,12 @@ age -d -i bok-nyckel.txt kopia.age | ssh root@<server> /opt/bok/drift/aterstall
 ssh root@<server> /opt/bok/drift/uppdatera
 ```
 
-Jämför antalet rader som skrivs ut med vad du väntar dig. Kontrollera sedan ett ärende i
-Claude.
+3. Jämför antalet rader som skrivs ut med vad du väntar dig, och öppna ett ärende i Claude.
+4. Slå på schemat och kör `./kontrollera && ./kopiera`, som sist i steg 5.
 
 **Prova utan att röra databasen i drift:** kör samma `aterstall` på en annan dator med
 Docker och en kopia av `.env`, och ta bort allt efteråt med `docker compose down -v`.
+Det kommandot raderar databasen. **Kör det aldrig på servern.**
 
 ## Byt nyckel eller lösenord
 
@@ -140,11 +144,11 @@ Docker och en kopia av `.env`, och ta bort allt efteråt med `docker compose dow
 
 ## Byt leverantör
 
-1. Gör steg 5 på den nya servern, men vänta med DNS-posten och `./uppdatera`.
+1. Beställ den nya servern, men rör inte DNS-posten än.
 2. På den gamla servern: `docker compose stop app webb`, ta bort `/etc/cron.d/bok` och kör
    `./kopiera`. Ingen kan skriva något under tiden.
-3. Återställ kopian på den nya servern.
-4. Peka om DNS-posten. Bolagens adresser är desamma, så Claude och Auth0 rörs inte.
-5. Ta bort den gamla servern först när allt fungerar.
+3. Återställ kopian på den nya servern, enligt avsnittet ovan. DNS-posten pekas om där.
+   Bolagens adresser är desamma, så Claude och Auth0 rörs inte.
+4. Ta bort den gamla servern först när allt fungerar.
 
 En annan lagring byts genom inställningarna som börjar med `S3_`.

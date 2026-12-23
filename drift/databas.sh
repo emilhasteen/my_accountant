@@ -1,8 +1,9 @@
 #!/bin/sh
 # Runs once, when the database is empty. The migrations do the rest as `owner`.
 set -eu
-psql -v ON_ERROR_STOP=1 -q -U postgres -d bok \
-    -v app_password="$DB_APP_PASSWORD" -v owner_password="$DB_OWNER_PASSWORD" <<'SQL'
+psql -v ON_ERROR_STOP=1 -q -U postgres -d bok <<'SQL'
+\getenv app_password DB_APP_PASSWORD
+\getenv owner_password DB_OWNER_PASSWORD
 CREATE ROLE app NOLOGIN;
 CREATE ROLE sync NOLOGIN;
 CREATE ROLE app_login LOGIN PASSWORD :'app_password' IN ROLE app;
