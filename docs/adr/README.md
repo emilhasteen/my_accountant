@@ -42,3 +42,5 @@ Ersätter: NNNN (om någon)
 | [0011](0011-blankettkompetens-i-databasen.md) | Blankettkompetens växer fram i samtal och sparas i databasen | föreslagen |
 | [0012](0012-extern-inloggning.md) | Inloggning via en extern OAuth-tjänst, en anslutning per bolag | accepterad |
 | [0013](0013-blankettregler-gissar-aldrig.md) | Blankettregler räknar aldrig med ett gissat värde | föreslagen |
+| [0014](0014-en-server-i-sverige.md) | En server i Sverige med egen Postgres | accepterad |
+| [0015](0015-appen-ar-aldrig-master.md) | Appen är aldrig master för räkenskaperna, underlag bifogas i Fortnox | accepterad |

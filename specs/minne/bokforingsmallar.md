@@ -33,7 +33,9 @@ och verifikationerna som mallarna lär av läses ur appens kopia.
 - Bokföringsmetod: båda. Mallen anger aldrig motkontot (leverantörsskuld, bank eller
   kortskuld), eftersom det följer av metoden och betalsättet.
 - Lagregler: BFL 5 kap. 11 § (behandlingshistorik): det går att se vilken
-  mallversion och vilken instruktion som gav en kontering. Moms räknas av kärnan.
+  mallversion och vilken instruktion som gav en kontering. Moms räknas av kärnan. Det
+  som visar hur ett underlag har delats bifogas i Fortnox (ADR 0015), så räkenskaperna är
+  kompletta även utan appens mallar.
 - Oåterkalleligt: inget. En mall ger bara förslag, som godkänns som vanligt.
 - Test: scenarierna plus invarianter: en avstängd eller ej godkänd mall används
   aldrig, en ändring skapar en ny version och ändrar aldrig en gammal, varje förslag
@@ -73,6 +75,7 @@ och verifikationerna som mallarna lär av läses ur appens kopia.
 ## Utanför
 
 - Att räkna fram raderna (`karna/mallkontering`).
+- Att bifoga underlaget och fördelningen i Fortnox (`fortnox/underlag`).
 - Att tolka Emils text till rader. Det gör Claude via `mcp/bokforingsmallar`.
 - Att läsa kreditkortsfakturan, koppla köp till kvitton och göra köp utan
   kvitto till ärenden i ärendebanken (`karna/kortfaktura`).

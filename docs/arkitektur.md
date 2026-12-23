@@ -27,6 +27,8 @@ Flöde: du pratar med Claude, som anropar MCP-verktyg. Verktygen går via API:t 
 agentgraferna (arbete) eller direkt till kärnan (frågor). Fortnox är master
 ([ADR 0009](adr/0009-fortnox-ar-master.md)): hämtningen sparar en kopia i databasen,
 och en verifikation som kärnan har validerat och Emil godkänt köas till Fortnox.
+Appen är aldrig master för räkenskaperna: underlag som bokföringen kräver bifogas i
+Fortnox ([ADR 0015](adr/0015-appen-ar-aldrig-master.md)).
 
 ## Principer för agentgraferna
 
