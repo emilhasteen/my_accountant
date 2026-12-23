@@ -9,6 +9,7 @@ about a company may get into it.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Generator, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
@@ -627,10 +628,9 @@ def _propose(archive: FormArchive, definition: Definition, reasoning: str) -> di
         case TaxParameter():
             what = definition.name
             used = forms.Parameter(definition.name)
+            direct = [d.key for d in known.fields if d.rule is not None and used in walk(d.rule)]
             affected = tuple(
-                found.key
-                for found in known.fields
-                if found.rule is not None and used in walk(found.rule)
+                dict.fromkeys(key for d in direct for key in (d, *known.dependents(d)))
             )
     shown = _shown(definition)
     return {
@@ -650,7 +650,9 @@ def _propose(archive: FormArchive, definition: Definition, reasoning: str) -> di
 # --- Company data ---
 
 # Organisation and personal numbers, also with century or as a VAT number.
-_IDENTITY = re.compile(r"(?<!\d)(?:16|19|20)?(\d{6})[-+\u2010-\u2015]?(\d{4})(?:01)?(?!\d)")
+_IDENTITY = re.compile(
+    r"(?<!\d)(?:16|19|20)?(\d{6})\s*[-+\u2010-\u2015\u2212]?\s*(\d{4})(?:\s*01)?(?!\d)"
+)
 
 
 def _is_identity(digits: str) -> bool:
@@ -675,13 +677,18 @@ def _texts(value: object) -> Iterator[str]:
         yield str(value)
 
 
+def _comparable(said: str) -> str:
+    """The same for names that look the same, whatever case, blanks and form of å, ä and ö."""
+    return " ".join(unicodedata.normalize("NFKC", said).casefold().split())
+
+
 CurrentMember = Annotated[Member, Depends(current_member)]
 
 
 async def _no_company_data(request: Request, member: CurrentMember) -> None:
-    company = " ".join(member.tenant_name.casefold().split())
+    company = _comparable(member.tenant_name)
     for said in _texts(await request.json()):
-        if company in " ".join(said.casefold().split()) or any(
+        if company in _comparable(said) or any(
             _is_identity(found[1] + found[2]) for found in _IDENTITY.finditer(said)
         ):
             raise ApiError(
