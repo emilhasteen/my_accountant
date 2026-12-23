@@ -202,9 +202,14 @@ class SearchQuery(BaseModel):
             return True
         return any(
             (self.account is None or row.account == self.account)
-            and (self.amount is None or self.amount in (row.debit, row.credit))
+            and (self.amount is None or _has_amount(row, self.amount))
             for row in voucher.rows
         )
+
+
+def _has_amount(row: VoucherRow, amount: Money) -> bool:
+    """Zero is only the amount of a row that has nothing on either side."""
+    return amount in (row.debit, row.credit) and (amount != _ZERO or row.debit == row.credit)
 
 
 class VoucherQuery(BaseModel):
@@ -245,16 +250,18 @@ def search_vouchers(query: Annotated[SearchQuery, Query()], conn: Transaction) -
     books = _Books(conn)
     if query.is_empty():
         raise ApiError(422, "INVALID_REQUEST", "ange minst en uppgift att söka på")
-    years = books.years
-    waiting = [v for v in books.waiting if query.matches(v)]
-    if query.year is not None:
-        year = books.year(query.year)
-        years = (year,)
-        waiting = [v for v in waiting if _in_year(v.booking_date, year)]
+    years = books.years if query.year is None else (books.year(query.year),)
+    waiting = [
+        (v, year)
+        for v in books.waiting
+        for year in years
+        if _in_year(v.booking_date, year) and query.matches(v)
+    ]
     hits = [v for year in years for v in books.copy.vouchers(year) if query.matches(v)]
     hits.sort(key=lambda v: (v.booking_date, v.financial_year.start, v.number), reverse=True)
-    waiting.sort(key=lambda v: v.booking_date, reverse=True)
+    waiting.sort(key=lambda found: found[0].booking_date, reverse=True)
     return {
+        "rakenskapsar": "alla" if query.year is None else books.name(years[0]),
         "hamtat": books.fetched_at,
         "antal": len(hits),
         "traffar": [
@@ -267,8 +274,12 @@ def search_vouchers(query: Annotated[SearchQuery, Query()], conn: Transaction) -
             for v in hits[:MAX_HITS]
         ],
         "pa_vag_till_fortnox": [
-            {"bokforingsdag": v.booking_date.isoformat(), "beskrivning": v.description}
-            for v in waiting
+            {
+                "rakenskapsar": books.name(year),
+                "bokforingsdag": v.booking_date.isoformat(),
+                "beskrivning": v.description,
+            }
+            for v, year in waiting
         ],
     }
 
@@ -388,7 +399,9 @@ async def search_vouchers_tool(
 
 
 async def show_voucher_tool(
-    ctx: Context, nummer: Voucher, rakenskapsar: YearRef | None = None
+    ctx: Context,
+    nummer: Annotated[Voucher, Field(description="Serie och nummer i Fortnox, t.ex. A12.")],
+    rakenskapsar: YearRef | None = None,
 ) -> dict[str, Any]:
     """Visa en verifikation med bokföringsdag, beskrivning och alla rader.
 
