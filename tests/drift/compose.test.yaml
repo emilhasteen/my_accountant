@@ -1,0 +1,28 @@
+# What differs when the server runs on the computer that runs the tests.
+x-build: &build
+  build:
+    network: host
+    pull: false
+    args: {HTTPS_PROXY: "${HTTPS_PROXY:-}"}
+    secrets: [ca]
+
+x-host: &host
+  extra_hosts: ["host.docker.internal:host-gateway"]
+
+services:
+  # What is on this computer is good enough here.
+  db:
+    pull_policy: missing
+  webb:
+    pull_policy: missing
+    ports: !override ["127.0.0.1:${TEST_PORT}:${TEST_PORT}"]
+  app:
+    <<: [*build, *host]
+  admin:
+    <<: *build
+  kopior:
+    <<: [*build, *host]
+
+secrets:
+  ca:
+    file: ${TEST_CA:-/dev/null}

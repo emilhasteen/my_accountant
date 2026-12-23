@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# drift/hamta           list the copies
+# drift/hamta NAMN      write a copy, still encrypted, to standard output
+source "$(dirname "$0")/gemensamt.sh"
+
+# On a new server nothing is built yet, and what the build writes must not end up in the copy.
+docker image inspect "${COMPOSE_PROJECT_NAME:-bok}-app:nu" >/dev/null 2>&1 ||
+    docker compose build kopior >&2
+
+if [ $# -eq 0 ]; then
+    docker compose run --rm -T kopior lista
+else
+    docker compose run --rm -T kopior hamta "$1"
+fi

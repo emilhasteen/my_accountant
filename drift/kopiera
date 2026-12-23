@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Save an encrypted copy of the database, and then remove those older than 30 days.
+source "$(dirname "$0")/gemensamt.sh"
+
+# Finished before it is sent, so that half a copy never counts as one.
+dump=$(mktemp)
+trap 'rm -f "$dump"' EXIT
+docker compose exec -T db pg_dump -U postgres -Fc bok >"$dump"
+docker compose run --rm -T kopior spara <"$dump"
+signal SIGNAL_KOPIA
