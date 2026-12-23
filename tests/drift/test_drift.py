@@ -499,6 +499,12 @@ def test_a_dump_that_fails_is_never_saved(ctx: Ctx, empty: Machine) -> None:
     assert ctx.copies() == [] and ctx.world.monitor.signals == []
 
 
+def test_a_copy_can_be_fetched_before_anything_is_built(ctx: Ctx, empty: Machine) -> None:
+    ctx.machine.do("./kopiera")
+    empty.do("docker", "image", "rm", f"{empty.project}-app:nu")
+    assert empty.do("./hamta", *ctx.copies()) == ctx.latest()
+
+
 def test_the_check_signals_only_when_everything_works(
     ctx: Ctx, certificate: str, tmp_path: Path
 ) -> None:
