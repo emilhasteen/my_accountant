@@ -15,6 +15,10 @@ lösenordshanterare, aldrig i repot.
    inställningar och slå på **Promote Connection to Domain Level** under Advanced.
 5. Authentication > Database och Social: stäng av de anslutningar som redan finns, så att
    e-post är det enda sättet att logga in.
+6. Applications > Applications > Create Application > **Import from URL**: klistra in
+   `https://claude.ai/oauth/mcp-oauth-client-metadata` och kontrollera att återadressen är
+   `https://claude.ai/api/mcp/auth_callback`. Låt **Dynamic CIMD Registration** vara av, så
+   att inget annat program än Claude kan ansluta.
 
 `AUTH_ISSUER` är `https://<tenantens domän>/` med avslutande snedstreck. `AUTH_JWKS_URL` är
 samma adress följd av `.well-known/jwks.json`.
