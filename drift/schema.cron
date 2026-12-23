@@ -1,0 +1,4 @@
+# Kopiera till /etc/cron.d/bok. Tiderna är serverns.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+*/5 * * * * root /opt/bok/drift/kontrollera 2>&1 | logger -t bok-kontrollera
+17 2 * * * root /opt/bok/drift/kopiera 2>&1 | logger -t bok-kopiera

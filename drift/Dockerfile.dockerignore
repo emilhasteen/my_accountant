@@ -1,0 +1,9 @@
+# Only what the image needs, so that no secret can end up in it.
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!migrations
+!src
+!drift/kopia.py
+**/__pycache__

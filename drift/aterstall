@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Restore a decrypted copy from standard input to an empty database, all of it or nothing.
+source "$(dirname "$0")/gemensamt.sh"
+
+dump=$(mktemp)
+trap 'rm -f "$dump"' EXIT
+cat >"$dump"
+
+docker compose up -d --wait db
+tables=$(sql -c "SELECT count(*) FROM pg_tables
+    WHERE schemaname NOT IN ('pg_catalog', 'information_schema')")
+if [ "$tables" != 0 ]; then
+    echo "Databasen är inte tom. Inget är återställt." >&2
+    exit 1
+fi
+docker compose exec -T db \
+    pg_restore -U postgres -d bok --single-transaction --exit-on-error <"$dump"
+
+echo "Återställt. Migreringsversion: $(sql -c 'SELECT version_num FROM alembic_version')"
+sql -F ': ' <<'SQL'
+SELECT format('SELECT %L, count(*) FROM %I.%I', schemaname || '.' || tablename, schemaname, tablename)
+FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+ORDER BY schemaname, tablename
+\gexec
+SQL
