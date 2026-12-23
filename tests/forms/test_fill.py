@@ -26,11 +26,12 @@ Boxes:
 - Two boxes: a positive value in plus, a negative one with the sign flipped in minus. But when the
   outermost step of the rule is ``Difference(a, b)``, ``a`` stands in plus and ``b`` in minus, each
   cut to whole kronor, and ``value`` is plus minus minus. A negative ``a`` or ``b`` lands with the
-  sign flipped in the other box.
+  sign flipped in the other box. A net amount in one of the boxes is ``Sum(Difference(a, b))``.
 
 Status:
 
-- With a rule: ``COMPUTED``. A value of zero: ``EMPTY``, empty boxes, ``value`` 0, trace kept.
+- With a rule: ``COMPUTED``. When it leaves nothing for any box: ``EMPTY``, ``value`` 0, trace
+  kept. Two equal sides of a ``Difference`` still fill both boxes.
 - Without a rule: an answer named as the field key gives ``ANSWERED`` (also zero), else
   ``NEEDS_ANSWER``.
 - ``preprinted``: the same calculation, but with a value the status is ``PREPRINTED``.
@@ -291,7 +292,8 @@ DEFINITIONS: tuple[FieldDefinition, ...] = (
 NE_DEFINITIONS = (
     define("ne r1", flip(reads(3000, 3799)), part="NE"),
     define("ne r6", reads(5000, 6999), part="NE", boxes=MINUS),
-    define("ne r47", Difference(Field("ne r1"), Field("ne r6")), part="NE", boxes=BOTH),
+    # One net amount, so the difference is not the outermost step.
+    define("ne r47", Sum(Difference(Field("ne r1"), Field("ne r6"))), part="NE", boxes=BOTH),
     define("ink1 10.1", Max(ZERO, Field("ne r47")), part="INK1"),
 )
 
@@ -728,6 +730,7 @@ def test_the_sign_chooses_between_two_boxes(
         ("-100", "50", None, 150, -150),
         ("100", "-50", 150, None, 150),
         ("-100", "-30", 30, 100, -70),
+        ("500", "500", 500, 500, 0),
     ],
 )
 def test_a_difference_fills_one_box_with_each_side(
@@ -741,13 +744,13 @@ def test_a_difference_fills_one_box_with_each_side(
 
 
 def test_a_zero_value_is_empty_and_keeps_its_trace() -> None:
-    filled = filled_in(books({7832: 500, 1930: "0.40"}), {TAX_DEPRECIATION: number(500)})
+    filled = filled_in(books({7832: "0.30", 1930: "0.40"}), {TAX_DEPRECIATION: number(0)})
     for name in ("ink2 4.9", "ink2 2.26", "ink2 4.1"):
         assert status(filled, name) == "EMPTY", name
         assert boxes_of(filled, name) == (None, None), name
         assert at(filled, name).value == 0, name
     assert AccountNumber(7832) in at(filled, "ink2 4.9").trace.accounts
-    assert at(filled, "ink2 4.9").trace.answers == {TAX_DEPRECIATION: 500}
+    assert at(filled, "ink2 4.9").trace.answers == {TAX_DEPRECIATION: 0}
 
 
 def test_a_question_is_answered_under_the_key_of_the_field() -> None:
@@ -962,7 +965,7 @@ def test_a_field_without_a_value_last_year_is_not_read_as_zero() -> None:
 def test_ink1_reads_a_field_on_the_ne_of_the_same_year() -> None:
     accounts = books({3001: -900, 5010: 250})
     ne = filled_in(accounts, form="ne", year=E2025)
-    assert boxes_of(ne, "ne r47") == (sek(900), sek(250))
+    assert boxes_of(ne, "ne r47") == (sek(650), None)
     filled = filled_in(form="ink1", year=E2025, previous=[ne])
     assert at(filled, "ink1 10.1").value == 650
     assert at(filled, "ink1 10.1").trace.fields == {key("ne r47"): 650}
