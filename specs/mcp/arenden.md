@@ -1,7 +1,7 @@
 ---
 id: mcp/arenden
 titel: Lägg in, hitta och arbeta vidare med ärenden via Claude
-status: klar för bygg
+status: byggd
 beroenden: [mcp/server, minne/arenden]
 äger:
   - src/my_accountant/mcp/case_tools.py
