@@ -1,7 +1,7 @@
 ---
 id: mcp/blankettkompetens
 titel: Resonera fram blankettkompetens med Claude och spara den
-status: klar för bygg
+status: byggd
 beroenden: [data/blankettarkiv, mcp/lasverktyg]
 äger:
   - src/my_accountant/mcp/form_knowledge_tools.py
