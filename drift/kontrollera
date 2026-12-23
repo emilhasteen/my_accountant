@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Check that the application answers on its public address and that the database works.
+source "$(dirname "$0")/gemensamt.sh"
+
+curl -fsS --max-time 20 -o /dev/null "https://$(setting ADRESS)/halsa"
+sql -c 'SELECT 1' >/dev/null
+signal SIGNAL_APP

@@ -91,7 +91,7 @@ class Login:
     issuer = "https://login.example/"
     base_url = "https://bok.example"
 
-    def __init__(self) -> None:
+    def __init__(self, host: str = "127.0.0.1") -> None:
         self._key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         jwk = json.loads(RSAAlgorithm.to_jwk(self._key.public_key()))
         answer = json.dumps({"keys": [{**jwk, "kid": "k", "use": "sig"}]}).encode()
@@ -105,7 +105,7 @@ class Login:
             def log_message(self, format: str, *args: object) -> None:
                 pass
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server = ThreadingHTTPServer((host, 0), Handler)
         self.jwks_url = f"http://127.0.0.1:{self.server.server_port}/keys"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 

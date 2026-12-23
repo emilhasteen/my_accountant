@@ -1,7 +1,7 @@
 ---
 id: drift/server
 titel: Appen körs på en server i Sverige som Claude når
-status: klar för bygg
+status: byggd
 beroenden: [mcp/server, mcp/arenden]
 äger:
   - drift/**

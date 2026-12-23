@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Start the version of the application that is checked out here, the first time or as an
+# update. The version that is running stays until the new one is built and the database
+# is migrated.
+source "$(dirname "$0")/gemensamt.sh"
+
+project=${COMPOSE_PROJECT_NAME:-bok}
+docker compose pull --quiet db webb
+BILD=ny docker compose build app
+docker compose up -d --wait db
+BILD=ny docker compose run --rm -T admin alembic upgrade head
+docker tag "$project-app:ny" "$project-app:nu"
+docker compose up -d --wait --no-build
+# The version before the last one, which nothing uses any more.
+docker image prune -f --filter label=my_accountant=app >/dev/null
+echo "Appen är uppdaterad och svarar."

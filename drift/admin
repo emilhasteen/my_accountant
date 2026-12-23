@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# drift/admin bolag "Bolagets namn"
+# drift/admin roll add --tenant ID --subject ID --role ansvarig
+# drift/admin roll remove --tenant ID --subject ID
+source "$(dirname "$0")/gemensamt.sh"
+
+case ${1:-} in
+bolag) module=my_accountant.admin ;;
+roll) module=my_accountant.api.members ;;
+*)
+    echo 'Skriv: drift/admin bolag "Namn" eller drift/admin roll add|remove ...' >&2
+    exit 2
+    ;;
+esac
+docker compose run --rm -T admin python -m "$module" "${@:2}"
