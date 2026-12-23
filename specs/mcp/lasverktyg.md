@@ -45,10 +45,11 @@ räknas av kod. Det syns alltid hur färska uppgifterna är och vad som inte är
   att ett svar från det ena kan användas i det andra. Typerna återanvänds därifrån.
 - `rakenskapsar` är kalenderåret då räkenskapsåret slutar: 2025/26 är `2026`. Slutar två
   räkenskapsår samma kalenderår blir felet `AMBIGUOUS_YEAR` med slutdagarna, och då anges
-  slutdagen i stället: `2026-04-30`. Finns året inte blir felet `UNKNOWN_YEAR` med de år
-  som finns.
+  slutdagen i stället: `2026-04-30`. Då anger även svaren slutdagen.
+  Finns året inte blir felet `UNKNOWN_YEAR` med de år som finns.
 - Utan `rakenskapsar` gäller det senaste räkenskapsåret som har börjat, i svensk tid.
-  Sökningen gäller då alla år. Varje svar säger vilket räkenskapsår det gäller.
+  Sökningen gäller då alla år. Varje svar säger vilket räkenskapsår det gäller, sökningen
+  `alla` när inget är valt.
 - Varje svar har `hamtat`: när kopian senast hämtades från Fortnox, i svensk tid. Har inget
   hämtats blir felet `NOT_FETCHED`, aldrig ett svar med noll eller en tom lista.
 - Godkända verifikationer som ännu inte är hämtade från Fortnox ligger för sig i
@@ -65,12 +66,14 @@ räknas av kod. Det syns alltid hur färska uppgifterna är och vad som inte är
   - Ett intervall med både balans- och resultatkonton ger felet `MIXED_ACCOUNTS`.
   - Ett konto utan rader till och med dagen får `"0,00"` och noll verifikationer.
     Beskrivningen säger att kontonumret då kan vara fel.
-  - `till_och_med` utanför räkenskapsåret ger felet `DATE_OUTSIDE_YEAR`.
+  - `till_och_med` begränsar även det som är på väg till Fortnox. En dag utanför
+    räkenskapsåret ger felet `DATE_OUTSIDE_YEAR`.
 - `sok_verifikationer(text?, konto?, belopp?, fran?, till?, rakenskapsar?)`: allt som anges
   ska stämma, och minst en uppgift krävs. `text` söker varje ord i beskrivningen och
   radernas text utan skillnad på stora och små bokstäver. `belopp` är exakt debet eller
-  kredit på en rad. Är `konto` också angivet ska samma rad stämma. Senaste bokföringsdagen
-  först, högst 20 träffar, med `antal` för alla. Samma villkor gäller det som är på väg.
+  kredit på en rad, och `0,00` bara en rad som är noll på båda sidor. Är
+  `konto` också angivet ska samma rad stämma. Senaste bokföringsdagen först, högst 20
+  träffar, med `antal` för alla. Samma villkor gäller det som är på väg.
 - `visa_verifikation(nummer, rakenskapsar?)`: bokföringsdag, beskrivning och alla rader.
   Har den försvunnit ur Fortnox säger felet `REMOVED_IN_FORTNOX` det. Har den aldrig funnits
   blir det 404.
