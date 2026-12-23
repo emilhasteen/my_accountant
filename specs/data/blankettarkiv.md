@@ -1,7 +1,7 @@
 ---
 id: data/blankettarkiv
 titel: Kompetensarkiv för blanketter i databasen
-status: klar för bygg
+status: byggd
 beroenden: [data/schema, karna/blankettregler]
 äger:
   - src/my_accountant/memory/form_archive.py
