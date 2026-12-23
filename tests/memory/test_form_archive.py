@@ -9,7 +9,9 @@ What the spec leaves open and these tests settle:
 - ``definition`` and ``form`` return a ``Version`` or ``None``.
 - A field is named by its ``FieldKey``, a form by its code and a parameter by its name.
   Versions are numbered from 1 per such name.
-- A definition with the same validity as an earlier one replaces it.
+- A definition with the same ``valid_from`` as an earlier one replaces it. A year and its
+  first period are the same start.
+- ``at(moment)`` returns something that can be read like the archive, ``snapshot`` included.
 - ``export`` returns a string and ``load`` reads a text file.
 """
 
@@ -42,6 +44,7 @@ from my_accountant.forms import (
     AccountRange,
     Accounts,
     Answer,
+    Archive,
     Balance,
     Box,
     Comparison,
@@ -205,6 +208,7 @@ class Ctx:
     definition: FieldDefinition | None = None
     found: Version | None = None
     code: str | None = None
+    archive: Archive | None = None
     denied: list[str] = field(default_factory=lambda: [])
 
     def use[T](self, action: Callable[[FormArchive], T], tenant: UUID | None = None) -> T:
@@ -232,6 +236,9 @@ class Ctx:
 
     def history(self, what: FieldKey | str) -> list[Version]:
         return self.use(lambda a: list(a.history(what)))
+
+    def snapshot(self) -> Archive:
+        return self.use(lambda a: a.snapshot())
 
     def gaps(self) -> set[FieldKey]:
         return self.use(lambda a: set(a.gaps("ink2")))
@@ -269,6 +276,28 @@ def _(ink2: Ctx, name: str) -> None:
 def _(ink2: Ctx, name: str) -> None:
     ink2.definition = definition_of(name)
     assert ink2.save(ink2.definition).number == 1
+
+
+@given(parsers.parse('version 1 av "{name}" som gäller beskattningsår som går ut 2025'))
+def _(ink2: Ctx, name: str) -> None:
+    ink2.save(form_of(TaxPeriod(2025, 4), *YEAR_2026))
+    ink2.definition = definition_of(name, valid_to=2025)
+    assert ink2.save(ink2.definition).number == 1
+
+
+@given(parsers.parse('version 1 och version 2 av "{name}"'))
+def _(ink2: Ctx, name: str) -> None:
+    ink2.definition = definition_of(name)
+    second = definition_of(name, "Ändrad rubrik")
+    assert [ink2.save(ink2.definition).number, ink2.save(second).number] == [1, 2]
+
+
+@given("en blankett, ett fält i två versioner och en skatteparameter")
+def _(ink2: Ctx) -> None:
+    ink2.save(definition_of("ink2 4.3c"))
+    ink2.definition = definition_of("ink2 4.3c", "Ändrad rubrik")
+    ink2.save(ink2.definition)
+    ink2.save(rate("0.02"))
 
 
 @given(parsers.parse('två förslag som båda bygger på version 1 av "{name}"'))
@@ -331,6 +360,23 @@ def _(ink2: Ctx) -> None:
     ink2.save(replace(ink2.definition, label="Ändrad rubrik"))
 
 
+@when("en definition som gäller 2025 till 2026 godkänns")
+def _(ink2: Ctx) -> None:
+    assert ink2.definition is not None
+    ink2.definition = replace(ink2.definition, valid_to=2026)
+    ink2.save(ink2.definition)
+
+
+@when("version 2 dras tillbaka")
+def _(ink2: Ctx) -> None:
+    ink2.use(lambda a: a.withdraw(key("ink2 4.3c"), 2, "Fel rubrik", EMIL))
+
+
+@when("kärnans arkiv hämtas")
+def _(ink2: Ctx) -> None:
+    ink2.archive = ink2.snapshot()
+
+
 @when("det andra godkänns")
 def _(ink2: Ctx) -> None:
     ink2.code = ink2.refused(lambda a: a.save(ink2.proposals[1].id, EMIL))
@@ -375,6 +421,35 @@ def _(ink2: Ctx, name: str) -> None:
     ink2.found = ink2.read(name)
     assert ink2.found is not None
     assert ink2.found.number == 1
+
+
+@then(parsers.parse('gäller version 2 för perioderna "{first}" och "{second}"'))
+def _(ink2: Ctx, first: str, second: str) -> None:
+    for period in (first, second):
+        found = ink2.read("ink2 4.6a", TaxPeriod.parse(period))
+        assert found is not None
+        assert (found.number, field_in(found)) == (2, ink2.definition)
+
+
+@then(parsers.parse('finns ingen definition av "{name}"'))
+def _(ink2: Ctx, name: str) -> None:
+    assert ink2.read(name) is None
+    assert ink2.snapshot().fields == ()
+
+
+@then("båda versionerna finns kvar i historiken")
+def _(ink2: Ctx) -> None:
+    history = ink2.history(key("ink2 4.3c"))
+    assert [(v.number, field_in(v).label) for v in history] == [
+        (1, "Skattemässigt resultat"),
+        (2, "Ändrad rubrik"),
+    ]
+
+
+@then("innehåller det blanketten, fältets senaste version och skatteparametern")
+def _(ink2: Ctx) -> None:
+    assert ink2.definition is not None
+    assert ink2.archive == Archive((form_of(*YEAR_2026),), (ink2.definition,), (rate("0.02"),))
 
 
 @then("versionen visar resonemanget, källan, vem som godkände och när")
@@ -478,6 +553,7 @@ def assert_same(original: Ctx, copy: Ctx) -> None:
     for what in NAMES:
         assert copy.history(what) == histories[what]
     assert copy.gaps() == original.gaps()
+    assert copy.snapshot() == original.snapshot()
     for period in YEAR_2026:
         assert answers(copy, period) == answers(original, period)
     moments = {version.approved_at for versions in histories.values() for version in versions}
@@ -857,6 +933,149 @@ def test_the_archive_can_be_read_as_it_was(ink2: Ctx) -> None:
     # A later withdrawal does not change what applied before it.
     assert ink2.use(lambda a: a.at(between).definition(key("ink2 4.15"), P4)) is not None
     assert ink2.read("ink2 4.15") is None
+
+
+# --- Replacing a definition, and the kernel's archive ---
+
+
+def labels(archive: Archive) -> list[str]:
+    return sorted(found.label for found in archive.fields)
+
+
+def test_a_definition_with_the_same_start_replaces_one_that_ends_elsewhere(ink2: Ctx) -> None:
+    ink2.save(form_of(TaxPeriod(2025, 4), *YEAR_2026))
+    ink2.save(definition_of("ink2 1.16", "Förnybar el"))
+    # The field is ended, so that it can get another meaning.
+    ended = definition_of("ink2 1.16", "Förnybar el till 2025", valid_to=2025)
+    assert ink2.save(ended).number == 2
+    assert field_in(ink2.read("ink2 1.16", TaxPeriod(2025, 4))) == ended
+    assert ink2.read("ink2 1.16", P4) is None
+    assert ink2.save(definition_of("ink2 1.16", "Gåvor", valid_from=2026)).number == 3
+    assert field_in(ink2.read("ink2 1.16", TaxPeriod(2025, 4))) == ended
+    assert field_in(ink2.read("ink2 1.16", P4)).label == "Gåvor"
+    assert labels(ink2.snapshot()) == ["Förnybar el till 2025", "Gåvor"]
+
+
+def test_a_year_and_its_first_period_are_the_same_start(ink2: Ctx) -> None:
+    ink2.save(definition_of("ink2 1.1", "Gammal", valid_from=2025))
+    new = definition_of("ink2 1.1", "Ny", valid_from=TaxPeriod(2025, 1), valid_to=2026)
+    assert ink2.save(new).number == 2
+    assert labels(ink2.snapshot()) == ["Ny"]
+
+
+@pytest.mark.parametrize(
+    ("valid_from", "valid_to"),
+    [
+        (TaxPeriod(2026, 1), None),  # starts inside the first
+        (2024, 2025),  # starts before the first and reaches into it
+        (2025, None),  # replaces the first, but also reaches into the second
+    ],
+)
+def test_a_definition_that_overlaps_another_is_refused(
+    ink2: Ctx, valid_from: TaxPeriod | int, valid_to: TaxPeriod | int | None
+) -> None:
+    ink2.save(definition_of("ink2 1.16", "Förnybar el", valid_to=TaxPeriod(2026, 2)))
+    ink2.save(definition_of("ink2 1.16", "Gåvor", valid_from=TaxPeriod(2026, 3)))
+    proposal = ink2.propose(
+        definition_of("ink2 1.16", "Krockar", valid_from=valid_from, valid_to=valid_to)
+    )
+    assert [error.code for error in proposal.errors] == ["OVERLAPPING_VALIDITY"]
+    assert ink2.refused(lambda a: a.save(proposal.id, EMIL)) == "OVERLAPPING_VALIDITY"
+    assert labels(ink2.snapshot()) == ["Förnybar el", "Gåvor"]
+
+
+def test_a_replaced_version_with_another_end_does_not_come_back(ink2: Ctx) -> None:
+    ink2.save(form_of(TaxPeriod(2025, 4), *YEAR_2026))
+    ink2.save(definition_of("ink2 4.6a", valid_to=2025))
+    ink2.save(definition_of("ink2 4.6a", valid_to=2026))
+    ink2.use(lambda a: a.withdraw(key("ink2 4.6a"), 2, "Fel värde", EMIL))
+    assert ink2.read("ink2 4.6a", TaxPeriod(2025, 4)) is None
+    assert key("ink2 4.6a") in ink2.gaps()
+    assert ink2.snapshot().fields == ()
+
+
+def test_a_replaced_version_applies_again_only_when_proposed_again(ink2: Ctx) -> None:
+    old = definition_of("ink2 1.1", "Gammal")
+    ink2.save(old)
+    ink2.save(definition_of("ink2 1.1", "Ny"))
+    ink2.use(lambda a: a.withdraw(key("ink2 1.1"), 2, "Fel", EMIL))
+    assert ink2.save(old).number == 3
+    assert field_in(ink2.read("ink2 1.1")) == old
+
+
+def test_a_parameter_is_replaced_and_withdrawn_like_a_field(ink2: Ctx) -> None:
+    ink2.save(rate("0.02"))
+    extended = TaxParameter(RATE, Decimal("0.02"), "andel", 2025, 2026, "Riksgälden")
+    ink2.save(extended)
+    assert ink2.snapshot().parameters == (extended,)
+    ink2.use(lambda a: a.withdraw(RATE, 2, "Fel värde", EMIL))
+    assert ink2.snapshot().parameters == ()
+
+
+def test_a_replaced_form_does_not_come_back(ink2: Ctx) -> None:
+    renamed = form_of(*YEAR_2026, name="Aktiebolagets deklaration")
+    ink2.save(renamed)
+    assert ink2.snapshot().forms == (renamed,)
+    ink2.use(lambda a: a.withdraw("ink2", 2, "Fel namn", EMIL))
+    assert ink2.snapshot().forms == ()
+    assert ink2.refused(lambda a: a.form("ink2", P4)) == "NOT_VERIFIED"
+
+
+def test_a_proposal_is_not_part_of_the_kernels_archive(ctx: Ctx) -> None:
+    ctx.propose(form_of(*YEAR_2026))
+    ctx.propose(definition_of("ink2 1.1"))
+    ctx.propose(rate("0.02"))
+    assert ctx.snapshot() == Archive((), (), ())
+
+
+def periods_of(found: FieldDefinition) -> tuple[TaxPeriod, TaxPeriod]:
+    first, last = found.valid_from, found.valid_to
+    if isinstance(first, int):
+        first = TaxPeriod(first, 1)
+    if last is None:
+        last = TaxPeriod(9999, 4)
+    elif isinstance(last, int):
+        last = TaxPeriod(last, 4)
+    return first, last
+
+
+@settings(slow, max_examples=15)
+@for_all(changes())
+def test_the_archive_at_a_moment_gives_the_snapshot_of_that_moment(
+    db: Database, template: str, steps: list[Definition | int]
+) -> None:
+    with empty_database(db, template) as empty:
+        ctx = Ctx(empty, empty.new_tenant())
+        seen = [(datetime.now(UTC), ctx.snapshot())]
+        saved: list[tuple[FieldKey, int]] = []
+        for step in (form_of(*YEAR_2026), X, P, *steps):
+            if not isinstance(step, int):
+                version = ctx.save(step)
+                if isinstance(step, FieldDefinition):
+                    saved.append((step.key, version.number))
+            elif saved:
+                what, number = saved.pop(step % len(saved))
+                ctx.use(lambda a, w=what, n=number: a.withdraw(w, n, "Fel", EMIL))
+            seen.append((datetime.now(UTC), ctx.snapshot()))
+        for moment, snapshot in seen:
+            assert ctx.use(lambda a, m=moment: a.at(m).snapshot()) == snapshot
+        # What can be read for a period is what the snapshot holds for it.
+        current = ctx.snapshot()
+        for name in ("ink2 1.1", "ink2 1.16"):
+            for period in YEAR_2026:
+                holds = [
+                    found
+                    for found in current.fields
+                    if found.key == key(name)
+                    and periods_of(found)[0] <= period <= periods_of(found)[1]
+                ]
+                assert len(holds) <= 1
+                try:
+                    version = ctx.read(name, period)
+                except ArchiveError as error:
+                    assert error.code == "NOT_VERIFIED"
+                else:
+                    assert holds == ([] if version is None else [field_in(version)])
 
 
 def _privileges(conn: Connection, role: str, table: str) -> set[str]:
