@@ -18,6 +18,22 @@ Egenskap: Blankettkompetens sparas versionerat och gemensamt för alla bolag
     Så gäller version 2
     Och version 1 finns kvar i historiken
 
+  Scenario: Ett fält förlängs när nästa års värde finns
+    Givet version 1 av "ink2 4.6a" som gäller beskattningsår som går ut 2025
+    När en definition som gäller 2025 till 2026 godkänns
+    Så gäller version 2 för perioderna "2025P4" och "2026P4"
+
+  Scenario: Den ersatta versionen kommer inte tillbaka av sig själv
+    Givet version 1 och version 2 av "ink2 4.3c"
+    När version 2 dras tillbaka
+    Så finns ingen definition av "ink2 4.3c"
+    Och båda versionerna finns kvar i historiken
+
+  Scenario: Kärnan får allt som gäller just nu
+    Givet en blankett, ett fält i två versioner och en skatteparameter
+    När kärnans arkiv hämtas
+    Så innehåller det blanketten, fältets senaste version och skatteparametern
+
   Scenario: Ett förslag som bygger på en gammal version sparas inte
     Givet två förslag som båda bygger på version 1 av "ink2 4.3c"
     Och att det första är godkänt

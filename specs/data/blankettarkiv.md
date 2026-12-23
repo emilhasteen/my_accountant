@@ -40,8 +40,15 @@ viss blankett fylldes i.
     `check` och sparar förslaget med resonemanget. Ett förslag används aldrig vid ifyllande.
   - `save(proposal_id, approved_by) -> Version`: prövar igen mot arkivet som det är nu och
     sparar exakt det föreslagna. Har fältet ändrats sedan förslaget blir felet `STALE`.
+    En ny definition med samma `valid_from` som en gällande ersätter den, även om
+    `valid_to` skiljer sig. Så förlängs ett fält när nästa års värde finns, och så avslutas
+    ett fält som ska byta innebörd. Överlappar den någon annan definition av fältet blir
+    felet `OVERLAPPING_VALIDITY`.
   - `withdraw(key, version, reason, approved_by)`: versionen slutar gälla men finns kvar.
+    Den version som den ersatte börjar inte gälla igen. Ska den det föreslås den på nytt.
   - `definition(key, period)`, `form(code, period)`, `history(key)` och `gaps(code)`.
+  - `snapshot() -> Archive`: allt som gäller just nu som kärnans `Archive`, med blanketter,
+    fält och skatteparametrar. `karna/blanketter` räknar med den.
   - `at(moment)`: arkivet som det såg ut då, så att en gammal blankett kan räknas om.
   - `export()` och `load(file)`: hela arkivet med historik som JSON.
 - Blanketter, fält och skatteparametrar sparas på samma sätt.
