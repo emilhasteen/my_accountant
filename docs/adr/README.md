@@ -41,3 +41,4 @@ Ersätter: NNNN (om någon)
 | [0010](0010-mallar-ur-instruktioner.md) | Mallar skapas också ur instruktioner | föreslagen |
 | [0011](0011-blankettkompetens-i-databasen.md) | Blankettkompetens växer fram i samtal och sparas i databasen | föreslagen |
 | [0012](0012-extern-inloggning.md) | Inloggning via en extern OAuth-tjänst, en anslutning per bolag | accepterad |
+| [0013](0013-blankettregler-gissar-aldrig.md) | Blankettregler räknar aldrig med ett gissat värde | föreslagen |
