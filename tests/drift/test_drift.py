@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib
 import json
 import os
+import runpy
 import shutil
 import socket
 import ssl
@@ -225,6 +226,7 @@ class Ctx:
     tenant: UUID = field(default_factory=uuid4)
     address: str = ""
     result: Any = None
+    running: bytes = b""
     restored: Machine | None = None
 
     def add_company(self) -> None:
@@ -347,7 +349,7 @@ def _(ctx: Ctx) -> None:
 
 @when("kopieringen misslyckas")
 def _(ctx: Ctx) -> None:
-    ctx.result = ctx.machine.run("./kopiera", S3_BUCKET="finns-inte")
+    ctx.result = ctx.machine.run("./kopiera", KOPIA_PUBLIK_NYCKEL="trasig")
 
 
 @when("en ny version har en migrering som misslyckas")
@@ -361,6 +363,7 @@ def _(ctx: Ctx) -> None:
         '    from alembic import op\n\n    op.execute("CREATE TABLE halv (id int)")\n'
         '    op.execute("SELECT 1/0")\n'
     )
+    ctx.running = ctx.machine.do("docker", "compose", "ps", "-q", "app")
     try:
         ctx.result = ctx.machine.run("./uppdatera")
     finally:
@@ -369,7 +372,6 @@ def _(ctx: Ctx) -> None:
 
 @when("ett anrop misslyckas")
 def _(ctx: Ctx) -> None:
-    ctx.result = ctx.world.login.token(ctx.tenant, EMIL)
     with pytest.raises(ToolFailed, match="NOT_A_MEMBER"):
         ctx.claude.use("vilket_bolag")
     ctx.break_connections()
@@ -461,6 +463,7 @@ def _(ctx: Ctx) -> None:
 def _(ctx: Ctx) -> None:
     assert ctx.result.returncode != 0
     assert ctx.machine.sql("SELECT to_regclass('halv') IS NULL") == "t"
+    assert ctx.machine.do("docker", "compose", "ps", "-q", "app") == ctx.running
     ctx.add_company()
     ctx.add_member()
     assert ctx.claude.use("vilket_bolag")["roll"] == "ansvarig"
@@ -472,7 +475,9 @@ def _(ctx: Ctx) -> None:
     log = (done.stdout + done.stderr).decode()
     assert str(ctx.tenant) in log and "Traceback" in log
     assert "hemlig" not in log
-    assert ctx.result not in log and "Bearer" not in log
+    # How every token begins.
+    assert ctx.world.login.token(ctx.tenant, EMIL).startswith("eyJ")
+    assert "eyJ" not in log and "Bearer" not in log
 
 
 # --- Rules from the spec without a scenario ---
@@ -491,6 +496,33 @@ def test_a_new_copy_replaces_only_those_older_than_30_days(ctx: Ctx) -> None:
     assert kept == name_of_copy(29) and new > kept
     assert ctx.world.monitor.signals == ["/kopia"]
     assert new in ctx.machine.do("./hamta").decode()
+
+
+class FailingBucket:
+    """The real storage, where saving goes wrong."""
+
+    def __init__(self, bucket: Any, stored: bytes | None) -> None:
+        self.bucket, self.stored = bucket, stored
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.bucket, name)
+
+    def put_object(self, Key: str, Body: bytes) -> None:
+        if self.stored is None:
+            raise ConnectionError
+        self.bucket.put_object(Key=Key, Body=self.stored)
+
+
+@pytest.mark.parametrize("stored", [None, b"halv"])
+def test_old_copies_stay_when_the_storage_fails(
+    ctx: Ctx, monkeypatch: pytest.MonkeyPatch, stored: bytes | None
+) -> None:
+    monkeypatch.setenv("KOPIA_PUBLIK_NYCKEL", ctx.world.settings["KOPIA_PUBLIK_NYCKEL"])
+    save = runpy.run_path(str(ROOT / "drift/kopia.py"))["save"]
+    ctx.world.storage.put_object(Key=name_of_copy(40), Body=b"gammal")
+    with pytest.raises((ConnectionError, SystemExit)):
+        save(FailingBucket(ctx.world.storage, stored), b"en dump")
+    assert name_of_copy(40) in ctx.copies()
 
 
 def test_a_dump_that_fails_is_never_saved(ctx: Ctx, empty: Machine) -> None:
@@ -549,7 +581,11 @@ def test_an_address_that_is_missing_stops_the_start(machine: Machine) -> None:
 def test_no_supplier_is_named_outside_the_instructions() -> None:
     for path in (ROOT / "drift").iterdir():
         if path.is_file() and path.name not in ("README.md", ".env"):
-            assert not [n for n in ("upcloud", "glesys") if n in path.read_text().lower()], path
+            assert not [
+                n
+                for n in ("upcloud", "glesys", "auth0", "healthchecks")
+                if n in path.read_text().lower()
+            ], path
 
 
 @pytest.mark.parametrize("arguments", [["bolag", " "], ["bolag"], ["annat"], []])
