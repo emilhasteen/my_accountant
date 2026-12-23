@@ -10,9 +10,10 @@ where the spec is silent, is fixed here:
   per entry of ``konton`` in the same order, each with ``konton`` (the entry as sent),
   ``debet``, ``kredit``, ``saldo`` or ``forandring``, ``antal_verifikationer`` and
   ``pa_vag_till_fortnox`` (``debet``, ``kredit``, ``belopp``, ``antal_verifikationer``).
-- ``sok_verifikationer`` answers ``hamtat``, ``antal``, ``traffar`` (``nummer``,
-  ``rakenskapsar``, ``bokforingsdag``, ``beskrivning``) and ``pa_vag_till_fortnox``,
-  a list with ``bokforingsdag`` and ``beskrivning``.
+- ``sok_verifikationer`` answers ``rakenskapsar`` (or ``alla``), ``hamtat``, ``antal``,
+  ``traffar`` (``nummer``, ``rakenskapsar``, ``bokforingsdag``, ``beskrivning``) and
+  ``pa_vag_till_fortnox``, a list with ``rakenskapsar``, ``bokforingsdag`` and
+  ``beskrivning``.
 - ``visa_verifikation`` answers ``nummer``, ``rakenskapsar``, ``hamtat``,
   ``bokforingsdag``, ``beskrivning``, ``underlag`` and ``rader`` (``konto``,
   ``debet``, ``kredit``, ``text``).
@@ -715,6 +716,33 @@ def test_search(ctx: Ctx, arguments: dict[str, object], hits: list[str]) -> None
     )
     assert ctx.found(**arguments) == hits
     assert ctx.search(**arguments)["antal"] == len(hits)
+
+
+def test_a_search_says_which_year_it_is_about_also_without_hits(ctx: Ctx) -> None:
+    ctx.save(fetched("A1"))
+    ctx.queue(approved())
+    for words, hits in (("lokalhyra", 1), ("taxi", 0)):
+        everywhere = ctx.search(text=words)
+        assert (everywhere["rakenskapsar"], everywhere["antal"]) == ("alla", hits)
+        this_year = ctx.search(text=words, rakenskapsar=THIS_YEAR)
+        assert (this_year["rakenskapsar"], this_year["antal"]) == (THIS_YEAR, hits)
+    [waiting] = ctx.search(text="städning")["pa_vag_till_fortnox"]
+    assert waiting["rakenskapsar"] == THIS_YEAR
+
+
+def test_zero_is_not_the_amount_of_the_empty_side_of_a_row(ctx: Ctx) -> None:
+    ctx.save(fetched("A1"), fetched("A2", (debit(5010, 0), *pair(5410, 100))))
+    ctx.queue(approved())
+    answer = ctx.search(belopp="0,00")
+    assert [hit["nummer"] for hit in answer["traffar"]] == ["A2"]
+    assert answer["pa_vag_till_fortnox"] == []
+
+
+def test_the_number_of_a_voucher_is_not_described_as_part_of_a_case(ctx: Ctx) -> None:
+    [tool] = [tool for tool in ctx.claude.tools() if tool.name == "visa_verifikation"]
+    described = tool.input_schema["properties"]["nummer"]["description"]
+    assert "A12" in described
+    assert "ärende" not in described
 
 
 def test_what_is_on_its_way_is_searched_the_same_way_and_kept_apart(ctx: Ctx) -> None:
