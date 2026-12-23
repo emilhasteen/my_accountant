@@ -25,6 +25,7 @@ from my_accountant.forms import (
     FieldKey,
     FormDefinition,
     FormError,
+    FormErrorCode,
     TaxParameter,
     TaxPeriod,
     check,
@@ -89,6 +90,9 @@ class FormArchive:
         """Save a proposal, also one that the check refuses, with what is wrong."""
         self._writable()
         _require(reasoning, "resonemanget saknas")
+        if isinstance(definition, FormDefinition):
+            # What is proposed, shown and saved has the code that the kernel compares with.
+            definition = replace(definition, code=_code(definition.code))
         kind, name = _identity(definition)
         # Read before the check, so that a change in between makes the proposal stale.
         versions, withdrawals = self._seen(kind, name)
@@ -208,6 +212,11 @@ class FormArchive:
     def load(self, file: TextIO) -> None:
         """Read an export into an empty archive."""
         self._lock()
+        for name in _TABLES:
+            if query_all(self._conn, text(f"SELECT 1 FROM kompetens.{name} LIMIT 1")):
+                raise ArchiveError(
+                    "NOT_EMPTY", "arkivet är inte tomt, en export läses bara in i ett tomt arkiv"
+                )
         tables: dict[str, list[dict[str, Any]]] = json.load(file)
         for name, (columns, _) in _TABLES.items():
             if not tables[name]:
@@ -291,8 +300,17 @@ class FormArchive:
 
     def _check(self, definition: Definition) -> list[FormError]:
         """The kernel's check against what applies, without what would be replaced."""
-        if not isinstance(definition, FieldDefinition):
-            return []
+        match definition:
+            case FormDefinition():
+                return [
+                    _missing_source(f"{definition.code} {verified.period}")
+                    for verified in definition.verified_periods
+                    if not verified.source.strip()
+                ]
+            case TaxParameter():
+                return [] if definition.source.strip() else [_missing_source(definition.name)]
+            case FieldDefinition():
+                pass
         archive = self.snapshot()
         kept = tuple(
             other
@@ -384,7 +402,12 @@ def _identity(definition: Definition) -> tuple[_Kind, str]:
 
 
 def _code(code: str) -> str:
-    return code.lower().strip()
+    """A form's code as it is written in the keys of its fields."""
+    return FieldKey(code, "-").form
+
+
+def _missing_source(what: str) -> FormError:
+    return FormError(FormErrorCode.MISSING_SOURCE, f"{what}: källa saknas")
 
 
 def _start(definition: FieldDefinition | TaxParameter) -> TaxPeriod:
