@@ -1,7 +1,7 @@
 ---
 id: mcp/lasverktyg
 titel: MCP-läsverktyg för saldon och verifikationer
-status: klar för bygg
+status: byggd
 beroenden: [mcp/server, mcp/arenden, data/schema]
 äger:
   - src/my_accountant/mcp/read_tools.py
