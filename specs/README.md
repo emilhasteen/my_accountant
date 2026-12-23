@@ -69,4 +69,4 @@ Nuläge, inte logg. Rubrikerna i den här ordningen:
 | `mcp/` | 5. MCP-servern |
 | `minne/` | minne per tenant ([ADR 0007](../docs/adr/0007-minne-per-tenant.md)) |
 | `agenter/` | 6–7. Agentgraferna |
-| `drift/` | driften på Fly.io ([ADR 0014](../docs/adr/0014-fly-i-frankfurt.md)) |
+| `drift/` | servern som appen körs på ([ADR 0014](../docs/adr/0014-en-server-i-sverige.md)) |

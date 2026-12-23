@@ -44,4 +44,5 @@ och inställningar. Appen är master för dem, och de behöver säkerhetskopior.
 
 - Kön till Fortnox skickar både verifikationer och filer (`fortnox/outbox`,
   `fortnox/underlag`).
-- Databasen kan ligga utanför Sverige som arbetskopia (ADR 0014).
+- Databasen ligger ändå i Sverige (ADR 0008 och 0014), eftersom kopior och anteckningar kan
+  innehålla räkenskapsinformation.

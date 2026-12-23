@@ -1,10 +1,10 @@
 # language: sv
-Egenskap: Appen körs på Fly.io så att Claude når den
+Egenskap: Appen körs på en server i Sverige som Claude når
 
-  Scenario: Databasen nås inte utifrån
-    Givet konfigurationen för databasen
-    När dess publika portar listas
-    Så finns det ingen
+  Scenario: Bara webbservern nås utifrån
+    Givet att alla containrar är igång
+    När portarna som nås utifrån listas
+    Så är det bara webbserverns
 
   Scenario: Appen kan inte gå förbi bolagens gränser
     Givet att alla containrar är igång
@@ -29,7 +29,7 @@ Egenskap: Appen körs på Fly.io så att Claude når den
     Så avbryts återställningen
     Och är ärendet oförändrat
 
-  Scenario: Databasen går att flytta till en färdigskött tjänst
+  Scenario: Databasen går att flytta till en annan leverantör
     Givet en tom Postgres där ägaren inte är superuser
     När migreringarna körs och en kopia återställs dit
     Så finns ärendena kvar
