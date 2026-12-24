@@ -176,7 +176,8 @@ def fill(
             problems.append(Problem(ProblemCode.DIVISION_BY_ZERO, message, keys=(key,)))
 
     fields = {key: done[key] for key in definition.index}
-    if _STATEMENT_PARTS.intersection(definition.parts):
+    parts = {*definition.parts, *(f.definition.part for f in fields.values() if f.definition)}
+    if _STATEMENT_PARTS.intersection(parts):
         problems += _account_problems(fields, sources.balances)
     missing = tuple(
         MissingItem(
@@ -195,7 +196,7 @@ def fill(
         fields,
         missing,
         tuple(problems),
-        _balance_difference(fields),
+        None if _hides_a_balance(fields, problems) else _balance_difference(fields),
     )
 
 
@@ -293,10 +294,10 @@ class _Sources:
     last_year: tuple[FilledForm, ...]
 
     def elsewhere(self, node: Field) -> FilledField | None:
-        """A field of another form or of last year, preferably one with a value."""
+        """A field of another form or of last year. Of two that disagree neither is chosen."""
         forms = self.last_year if node.previous_year else self.same_year
         found = [f.fields[node.key] for f in forms if node.key in f.fields]
-        return next((f for f in found if f.value is not None), found[0] if found else None)
+        return found[0] if len({f.value for f in found}) == 1 else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -321,6 +322,10 @@ def _without_value(
 def _fill_field(
     definition: FieldDefinition, sources: _Sources, done: Mapping[FieldKey, FilledField]
 ) -> _Result:
+    if not definition.boxes:
+        # An amount without a box would be lost on the form but still count in other fields.
+        nowhere = _without_value(definition.key, definition, FieldStatus.NOT_DEFINED)
+        return _Result(nowhere, ("rutor",))
     # A field without a rule is answered under its own key.
     rule = definition.rule if definition.rule is not None else Answer(str(definition.key))
     nodes = tuple(walk(rule))
@@ -462,7 +467,7 @@ def _with_value(
         status = FieldStatus.ANSWERED
     else:
         status = FieldStatus.COMPUTED if plus or minus else FieldStatus.EMPTY
-    if definition.preprinted and status != FieldStatus.EMPTY:
+    if definition.preprinted:
         status = FieldStatus.PREPRINTED
     return FilledField(
         definition.key,
@@ -503,6 +508,15 @@ def _statement_rules(
             yield field, rules
 
 
+def _shows(rule: Accounts, account: AccountNumber) -> bool:
+    """Whether the rule takes in the closing balance. The change of the year is the whole
+    balance only on the income statement, which starts every year from zero."""
+    whole = rule.measure == Measure.CLOSING or (
+        rule.measure == Measure.CHANGE and account.is_income_statement()
+    )
+    return whole and rule.covers(account)
+
+
 def _account_problems(
     fields: Mapping[FieldKey, FilledField], balances: Mapping[AccountNumber, Balance]
 ) -> list[Problem]:
@@ -511,7 +525,7 @@ def _account_problems(
     for account, balance in balances.items():
         if not balance.closing.ore:
             continue
-        keys = tuple(f.key for f, rules in statements if any(r.covers(account) for r in rules))
+        keys = tuple(f.key for f, rules in statements if any(_shows(r, account) for r in rules))
         if not keys:
             message = f"konto {account.value} har saldo men inget fält tar med det"
             problems.append(Problem(ProblemCode.UNMAPPED_ACCOUNT, message, account))
@@ -520,6 +534,14 @@ def _account_problems(
             message = f"konto {account.value} tas med av flera fält: {names}"
             problems.append(Problem(ProblemCode.ACCOUNT_USED_TWICE, message, account, keys))
     return problems
+
+
+def _hides_a_balance(fields: Mapping[FieldKey, FilledField], problems: Sequence[Problem]) -> bool:
+    """Whether an account may belong to a field of the balance sheet that is not defined."""
+    return any(f.definition is None for f in fields.values()) and any(
+        p.code == ProblemCode.UNMAPPED_ACCOUNT and p.account and p.account.is_balance_sheet()
+        for p in problems
+    )
 
 
 def _balance_difference(fields: Mapping[FieldKey, FilledField]) -> Money | None:
