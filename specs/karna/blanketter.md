@@ -1,7 +1,7 @@
 ---
 id: karna/blanketter
 titel: Räkna fram en ifylld blankett ur bokföringen
-status: klar för bygg
+status: byggd
 beroenden: [karna/blankettregler]
 äger:
   - src/my_accountant/forms/fill.py
