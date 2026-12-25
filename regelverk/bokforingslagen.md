@@ -19,7 +19,8 @@ gränserna för nettoomsättning i R-BFL-02 och R-BFL-03 (BFNAR 2013:2 p. 1.7), 
 Källa: BFL 5 kap. 2 §, BFNAR 2013:2 p. 3.1–3.3
 Gäller: AB och EF, båda bokföringsmetoderna
 Regel: Kontanta in- och utbetalningar ska bokföras senast påföljande arbetsdag, det vill
-säga första dagen efter affärshändelsen som arbete utförs i verksamheten. Är det mer än
+säga första dagen efter affärshändelsen som arbete utförs i verksamheten. Kontant är
+sedlar, mynt, mottagna checkar och liknande, inte överföringar via bank (p. 1.9). Är det mer än
 några dagar dit ska de bokföras senast dagen efter affärshändelsen. Andra affärshändelser
 ska bokföras så snart det kan ske, alltså när företaget har tillräckliga uppgifter för att
 bokföra dem på ett godtagbart sätt.
