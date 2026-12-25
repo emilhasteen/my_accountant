@@ -1,8 +1,8 @@
 # Bokföringslagen och BFNAR 2013:2
 
 Hur bokföringen sköts löpande, rättas, avslutas och arkiveras. Kontrollerad mot gällande
-lagtext i december 2026: BFL i lydelse till och med SFS 2026:2208 och BFNAR 2013:2 i
-konsoliderad lydelse.
+lagtext i december 2026: BFL i lydelse enligt SFS 2024:342 och BFNAR 2013:2 i konsoliderad
+lydelse. SFS 2026:2208 gäller från 2027 och ändrar bara 8 kap. 1 §, som inte tas upp här.
 
 BFL är bokföringslagen (1999:1078) och BFNAR 2013:2 Bokföringsnämndens allmänna råd om
 bokföring. AB är aktiebolag och EF enskild firma. Datum för årsbokslut och årsredovisning
@@ -36,8 +36,9 @@ Fristerna gäller inte kontanta in- och utbetalningar när de ska presenteras i
 registreringsordning. Är de registrerade i ett certifierat kassaregister gäller dock
 månadsfristen även där (p. 3.10). Verifikationerna ska ordnas i takt med att de tas
 emot eller sammanställs (p. 3.5). Med kontantmetoden räknas fristen från betalningen
-(p. 3.15). En liten EF utan handel inom EU kan få vänta till dagen då
-inkomstdeklarationen ska lämnas (p. 3.9).
+(p. 3.15). En EF som håller årsfristens tre gränser och inte gör gränsöverskridande
+transaktioner inom EU får i stället vänta till dagen då inkomstdeklarationen ska lämnas,
+med samma undantag för kontanta betalningar (p. 3.9).
 Parametrar:
 - månadsfrist = 50 (dagar)
 - kvartalsfrist = 50 (dagar)
