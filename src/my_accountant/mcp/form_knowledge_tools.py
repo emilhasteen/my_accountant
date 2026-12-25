@@ -919,6 +919,12 @@ async def propose_fields_tool(
     manader) och resultat, ett heltal eftersom decimalerna stryks. Kontonas tecken är de
     du skriver i saldon.
 
+    I bokföringen är ett saldo debet minus kredit, så intäkter, eget kapital och skulder är
+    negativa: vänd tecknet med {"produkt": [{"tal": "-1"}, ..]}. Ett fält med både plus och
+    minus i rutor fylls efter tecknet på beloppet. Är regelns yttersta steg differens fylls
+    båda rutorna: a i plus och b i minus. Vill ni ha nettot i en ruta, skriv
+    {"summa": [{"differens": [a, b]}]}. Varje fält behöver minst en ruta.
+
     Svaret har för varje fält regeln i klartext, kärnans resultat (karnan), skillnaden mot
     den version som gäller, fält som påverkas och fel. Visa det för användaren. Ett förslag
     med fel kan inte sparas: rätta och föreslå igen.

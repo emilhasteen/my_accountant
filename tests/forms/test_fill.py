@@ -34,12 +34,13 @@ Status:
   kept. Two equal sides of a ``Difference`` still fill both boxes.
 - Without a rule: an answer named as the field key gives ``ANSWERED`` (also zero), else
   ``NEEDS_ANSWER``.
-- ``preprinted``: the same calculation, but with a value the status is ``PREPRINTED``.
+- ``preprinted``: the same calculation, but with a value, also zero, the status is ``PREPRINTED``.
 - An answer to a field with a rule never overrides the calculation.
 - The rule reads a missing answer, or a field of last year or of another form that is not in
   ``previous``: ``NEEDS_ANSWER``. Last year's field can be answered instead, under the name that
   ``describe`` gives it, "förra årets ink2 4.16".
-- No definition for the period, or a parameter that is missing or conflicting: ``NOT_DEFINED``.
+- No definition for the period, no box, or a parameter that is missing or conflicting:
+  ``NOT_DEFINED``.
 - A field that builds on a field with ``NEEDS_ANSWER`` or ``NOT_DEFINED`` gets the same status,
   even if a ``When`` would not choose that branch. With both, ``NOT_DEFINED``. No value, no boxes.
 - Division by zero: ``NEEDS_ANSWER`` and a problem ``DIVISION_BY_ZERO``. A cycle: ``NOT_DEFINED``
@@ -48,14 +49,16 @@ Status:
   bare names: answer, field key, "förra årets ..." or parameter) and ``questions``.
 
 ``previous`` holds forms of the same financial year (other forms) and of the year that ended the
-day before ``year.start``. Other years are ignored.
+day before ``year.start``. Other years are ignored. Of two forms that disagree neither is chosen.
 
 ``problems`` have ``code``, ``message``, ``account`` (or None) and ``keys``. ``UNMAPPED_ACCOUNT``:
-a closing balance that no field of an account statement (part ``INK2R`` or ``NE``) reads.
+a closing balance that no field of an account statement (part ``INK2R`` or ``NE``) reads. The
+change of the year counts as read on the income statement only, the opening balance never.
 ``ACCOUNT_USED_TWICE``: two such fields read it. ``Accounts.excluding`` is respected.
 
 ``balance_difference``: the ``value`` of the INK2R fields that read class 1 minus that of the
-fields that read class 2, as ``Money``. None if one of them has no value or there are none.
+fields that read class 2, as ``Money``. None if one of them has no value, if there are none, or
+if a class 1 or 2 account is unmapped while some field of the form is not defined.
 """
 
 from __future__ import annotations
@@ -1024,3 +1027,67 @@ def test_the_difference_from_rounding_is_reported() -> None:
 def test_no_difference_is_claimed_when_a_field_of_the_balance_sheet_lacks_a_value() -> None:
     asked = statement("ink2 2.50", Sum(flip(reads(2600, 2999)), Answer("övrig skuld")))
     assert filled_in(known=archive(asked)).balance_difference is None
+
+
+def test_an_amount_without_a_box_is_never_lost_in_silence() -> None:
+    boxless = define("ink2 4.17", reads(1900, 1999), boxes=frozenset())
+    builds_on = define("ink2 4.18", Field("ink2 4.17"))
+    filled = filled_in(books({1930: 500}), known=archive(boxless, builds_on))
+    assert_lacks(filled, "ink2 4.17", "NOT_DEFINED")
+    assert_lacks(filled, "ink2 4.18", "NOT_DEFINED")
+    (item,) = filled.missing
+    assert (item.key, tuple(item.needs)) == (key("ink2 4.17"), ("rutor",))
+
+
+def test_a_preprinted_field_computed_to_zero_is_still_compared() -> None:
+    field_ = define("ink2 1.4", reads(1900, 1999), part="INK2", preprinted=True)
+    filled = filled_in(known=archive(field_))
+    assert status(filled, "ink2 1.4") == "PREPRINTED"
+    assert at(filled, "ink2 1.4").value == 0
+
+
+def test_forms_that_disagree_give_a_question_and_no_choice() -> None:
+    one, other = filled_in(books({5010: 800})), filled_in(books({5010: 900}))
+    # Without the definition the deficit has no value, which also disagrees with 800.
+    lacking = filled_in(books({5010: 800}), known=archive(without=["ink2 4.16"]))
+    for previous in ([one, other], [other, one], [one, lacking], [lacking, one]):
+        filled = filled_in(year=Y2026, previous=previous, unanswered=[LAST_DEFICIT])
+        assert_lacks(filled, "ink2 4.14a", "NEEDS_ANSWER")
+        assert tuple(filled.missing[0].needs) == (LAST_DEFICIT,)
+    same = filled_in(year=Y2026, previous=[one, one], unanswered=[LAST_DEFICIT])
+    assert at(same, "ink2 4.14a").value == 800
+
+
+@pytest.mark.parametrize(
+    ("account", "measure", "expected"),
+    [
+        (1580, Measure.CLOSING, []),
+        (1580, Measure.OPENING, ["UNMAPPED_ACCOUNT"]),
+        (1580, Measure.CHANGE, ["UNMAPPED_ACCOUNT"]),
+        (4010, Measure.CHANGE, []),
+        # Already on 2.26, which reads the closing balance.
+        (1930, Measure.OPENING, []),
+        (1930, Measure.CLOSING, ["ACCOUNT_USED_TWICE"]),
+    ],
+)
+def test_only_a_field_that_shows_the_closing_balance_maps_the_account(
+    account: int, measure: Measure, expected: list[str]
+) -> None:
+    extra = statement("ink2 2.19", reads(account, account, measure))
+    assert codes(filled_in(books({account: 700}), known=archive(extra))) == expected
+
+
+def test_accounts_are_checked_when_only_the_fields_name_the_statement() -> None:
+    known = archive()
+    known = replace(known, forms=tuple(replace(f, parts=("INK2",)) for f in known.forms))
+    assert codes(filled_in(books({1580: 700}), known=known)) == ["UNMAPPED_ACCOUNT"]
+
+
+def test_no_difference_is_claimed_when_an_undefined_field_may_hold_an_account() -> None:
+    sheet = books({1930: 100, 2081: -100})
+    hidden = filled_in(sheet, known=archive(without=["ink2 2.26"]))
+    assert codes(hidden) == ["UNMAPPED_ACCOUNT"]
+    assert hidden.balance_difference is None
+    # Every account is mapped, so the undefined field hides nothing.
+    other = filled_in(sheet, known=archive(without=["ink2 4.8a"]))
+    assert other.balance_difference == Money(0)

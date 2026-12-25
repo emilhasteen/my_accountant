@@ -954,7 +954,7 @@ def test_the_parameters_and_annotations_of_the_tools(ctx: Ctx) -> None:
 
 def test_the_descriptions_say_what_claude_needs_to_know(ctx: Ctx) -> None:
     said = {tool.name: (tool.description or "").lower() for tool in ctx.claude.tools()}
-    for word in ("källa", "påhittade", "fråga"):
+    for word in ("källa", "påhittade", "fråga", "debet minus kredit", "a i plus och b i minus"):
         assert word in said["foresla_falt"], word
     for word in ("ja", "sett", "dokument", "instruktion"):
         assert re.search(rf"\b{word}", said["spara_kompetens"]), word
