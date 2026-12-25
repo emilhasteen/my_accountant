@@ -379,9 +379,11 @@ def test_deferral_names_its_exception_and_the_cash_method_start() -> None:
     assert "3.15" in rule.source + rule.text
 
 
-# The spec: keep what the law demands apart from the stricter way of the app.
+# BFNAR 2013:2 p. 2.17 and 2.18: the way of the app is required, not a choice.
 def test_correction_separates_the_law_from_the_app() -> None:
-    has(find(load_rules(), CORRECTION), "appen", "ny verifikation")
+    rule = find(load_rules(), CORRECTION)
+    has(rule, "datorbaserad", "rättelsepost", "appen", "ny verifikation")
+    assert {"p. 2.17", "p. 2.18"} <= provisions(rule.source)
 
 
 def test_rule_file_is_at_most_200_lines() -> None:
