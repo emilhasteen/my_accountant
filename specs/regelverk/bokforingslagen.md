@@ -34,6 +34,11 @@ som data. Varje regel har ett scenario i `bokforingslagen.feature`.
 
 - En regel per rubrik `### R-BFL-NN: <kort namn>` med raderna `Källa:`, `Gäller:`,
   `Regel:` och vid behov `Parametrar:` (namn, värde, enhet).
+- Senareläggningen gäller inte presentationen i registreringsordning av kontanta in- och
+  utbetalningar (BFNAR 2013:2 p. 3.6–3.8). Regeln säger det, och att varje frist har sina
+  egna villkor. Med kontantmetoden räknas fristen från betalningen (p. 3.15).
+- Regeln om rättelse skiljer på vad lagen kräver och att appen bara rättar med en ny
+  verifikation, som är strängare.
 - Osäkra tolkningar markeras `Att verifiera:`.
 
 ## Utanför

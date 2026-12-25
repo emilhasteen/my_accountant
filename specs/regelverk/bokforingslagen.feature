@@ -34,3 +34,19 @@ Egenskap: Bokföringslagens regler finns som läsbar och spårbar kontext
   Scenario: Arkiveringstiden anges med källa
     Givet regeln om arkivering
     Så anger den "till och med sjunde året efter utgången av det kalenderår då räkenskapsåret avslutades"
+
+  # BFL 5 kap. 7 §
+  Scenario: Verifikationen har de uppgifter som lagen kräver
+    Givet regeln om vad en verifikation ska innehålla
+    Så anger den när verifikationen sammanställdes, när affärshändelsen inträffade, vad den avser, beloppet, motparten och ett verifikationsnummer
+
+  # BFL 5 kap. 11 §
+  Scenario: Det går att följa hur bokföringen har behandlats
+    Givet regeln om systemdokumentation och behandlingshistorik
+    Så anger den "behandlingshistorik" och källan "BFL 5 kap. 11 §"
+
+  # BFL 6 kap. 1 och 3 §§
+  Scenario: Bolagsformen styr hur bokföringen avslutas
+    Givet regeln om hur den löpande bokföringen avslutas
+    Så anger den årsredovisning för AB och årsbokslut för EF
+    Och finns parametern nettoomsättning normalt högst 3 000 000 kr för förenklat årsbokslut
