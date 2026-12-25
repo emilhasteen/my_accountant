@@ -1,7 +1,7 @@
 ---
 id: regelverk/bokforingslagen
 titel: Bokföringslagen och BFNAR 2013:2 som kontextfil med scenarier
-status: klar för bygg
+status: byggd
 beroenden: []
 äger:
   - regelverk/bokforingslagen.md
