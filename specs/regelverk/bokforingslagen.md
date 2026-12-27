@@ -37,8 +37,9 @@ som data. Varje regel har ett scenario i `bokforingslagen.feature`.
 - Senareläggningen gäller inte presentationen i registreringsordning av kontanta in- och
   utbetalningar (BFNAR 2013:2 p. 3.6–3.8). Regeln säger det, och att varje frist har sina
   egna villkor. Med kontantmetoden räknas fristen från betalningen (p. 3.15).
-- Regeln om rättelse skiljer på vad lagen kräver och att appen bara rättar med en ny
-  verifikation, som är strängare.
+- Regeln om rättelse skiljer på vad lagen tillåter och vad BFNAR 2013:2 p. 2.17–2.18
+  kräver i en datorbaserad bokföring: en rättelsepost med en egen verifikation. Därför
+  rättar appen bara med en ny verifikation.
 - Osäkra tolkningar markeras `Att verifiera:`.
 
 ## Utanför
