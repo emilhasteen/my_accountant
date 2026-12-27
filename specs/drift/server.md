@@ -45,6 +45,8 @@ säkerhetskopian togs. Leverantören går att byta utan att ändra något i `dri
   aldrig i loggen.
 - Appen loggar in i databasen med en användare som bara har rollen `app`. Migreringar
   körs av databasens ägare, som inte är superuser.
+- `drift/installera`: gör en tom server med Ubuntu redo: Docker, inställningar med nya
+  lösenord och appens image. Startar inget, så att en kopia kan återställas först.
 - `drift/uppdatera`: bygger den nya versionen, migrerar och byter sedan. Misslyckas
   bygget eller migreringen fortsätter den gamla versionen. Samma kommando används första
   gången.

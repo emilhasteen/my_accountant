@@ -52,25 +52,38 @@ kopia att läsa.** Lägg den aldrig på servern.
 
 ## 5. Servern (UpCloud, Stockholm)
 
-1. Skapa en server med Ubuntu 24.04 och 4 GB minne. Logga in med SSH-nyckel, inte lösenord.
-2. Öppna bara portarna 22, 80 och 443 i **leverantörens** brandvägg. Docker går förbi `ufw`.
-3. Lägg till **en ny** A-post för underdomänen, som pekar på serverns IPv4-adress. Rör inte
-   domänens övriga poster.
-4. Installera Docker från [Dockers egen källa](https://docs.docker.com/engine/install/ubuntu/)
-   och slå på automatiska säkerhetsuppdateringar: `dpkg-reconfigure -plow unattended-upgrades`.
-5. Hämta appen och fyll i inställningarna:
+1. Skapa en server med Ubuntu 24.04 och 4 GB minne. Välj din SSH-nyckel som inloggning och
+   slå på leverantörens dagliga säkerhetskopia. Klistra in det här som
+   **initialization script**, med din adress och din tenants domän:
 
 ```
+#!/bin/bash
+apt-get update && apt-get install -y git
 git clone https://github.com/emilhasteen/my_accountant /opt/bok
+/opt/bok/drift/installera bok.example.se exempel.eu.auth0.com
+```
+
+2. Lägg till **en ny** A-post för underdomänen, som pekar på serverns IPv4-adress. Rör inte
+   domänens övriga poster.
+3. Bara portarna 22, 80 och 443 är öppna. Har du leverantörens brandvägg, öppna samma tre.
+   Docker går förbi `ufw`.
+4. Logga in med `ssh root@<server>` och kör `cloud-init status --wait`. Den säger `done` när
+   skriptet är klart. Annars står felet i `/var/log/cloud-init-output.log`. Fyll i resten av
+   inställningarna och starta:
+
+```
 cd /opt/bok/drift
-cp exempel.env .env && chmod 600 .env && nano .env
+nano .env
 ./uppdatera
 ```
 
-Spara en kopia av `.env` i lösenordshanteraren. Den behövs om servern går förlorad.
+Skriptet har skapat lösenorden. Steg 2, 3 och 4 kan göras efteråt: appen fungerar utan
+dem, men då finns bara leverantörens egen säkerhetskopia. Spara en kopia av `.env` i
+lösenordshanteraren. Den behövs om servern går förlorad.
 
-Certifikatet hämtas av sig självt när DNS-posten har slagit igenom. Slå sedan på schemat
-och se att båda kontrollerna hos övervakningen blir gröna:
+Certifikatet hämtas av sig självt när DNS-posten har slagit igenom. Dröjer det: kör
+`docker compose restart webb`. Slå på schemat när steg 2, 3 och 4 är
+gjorda, och se att båda kontrollerna hos övervakningen blir gröna:
 
 ```
 cp schema.cron /etc/cron.d/bok
