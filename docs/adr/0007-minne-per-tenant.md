@@ -12,9 +12,9 @@ långtidsminne, men den ligger utanför vår RLS och syns inte i revisionsspåre
 
 Minnet per tenant ligger i vår egen data, bakom RLS:
 
-1. **Företagsprofil**: en svensk text per tenant (bransch, momsförhållanden,
-   vanliga leverantörer), versionerad i databasen. Varje ändring är ett förslag
-   som Emil godkänner.
+1. **Företagsprofil**: uppgifter per tenant i fasta fält (bolagsform, bokföringsmetod,
+   momsperiod med mera) och en fritext, versionerad i databasen. Varje ändring är ett
+   förslag som Emil godkänner. Hur leverantörer konteras står i mallarna, inte här.
 2. **Bokföringsmallar**: versionerade mallar i Postgres (leverantör → konton,
    momskod, kostnadsställe). En mall skapas ur upprepade godkännanden och kan
    stängas av.

@@ -47,7 +47,7 @@ bolagsuppgifter och regelpaket ger alltid samma kalender. Ingen LLM räknar datu
 - Saknas en uppgift som behövs blir det felet `INCOMPLETE_PROFILE` med fältets namn,
   aldrig ett gissat datum.
 - Fristernas parametrar läses ur regelpaketet via `karna/regelmotor`.
-- Helgdagar räknas på samma sätt som `karna/regelmotor` räknar "arbetsdag".
+- En frist på en helgdag flyttas med `next_weekday` ur `karna/regelmotor`.
 
 ## Utanför
 
