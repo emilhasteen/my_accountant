@@ -8,7 +8,8 @@ AB är aktiebolag och EF enskild firma. Reglerna står i [frister.md](frister.md
 och [bokforingslagen.md](bokforingslagen.md) (R-BFL).
 
 - Ett fält med `Ändras över tiden: ja` har ett startdatum för varje värde, så att äldre
-  perioder inte räknas om när något ändras.
+  perioder inte räknas om när något ändras. Bolagsform och organisationsnummer ändras
+  aldrig. Bransch och om bolaget får ändras, men har bara ett nuvarande värde.
 - Saknas ett obligatoriskt värde frågar Claude. Inget värde antas.
 - Räkenskapsåren hämtas från Fortnox och står inte här. Årets sista månad behövs för år som
   ännu inte finns i Fortnox.
@@ -22,7 +23,7 @@ Typ: kod (AB, EF)
 Gäller: AB, EF
 Obligatoriskt: ja
 Ändras över tiden: nej
-Styr: R-BFL-07, R-FRIST-04, R-FRIST-05, R-FRIST-10, R-FRIST-11, R-FRIST-12, R-FRIST-13, R-FRIST-14, vilka blanketter som gäller
+Styr: R-BFL-02, R-BFL-07, R-FRIST-04, R-FRIST-05, R-FRIST-10, R-FRIST-11, R-FRIST-12, R-FRIST-13, R-FRIST-14, vilka blanketter som gäller
 Fråga: Är det ett aktiebolag eller en enskild firma?
 
 ### Organisationsnummer
@@ -40,7 +41,7 @@ Typ: tal (1–12), för EF alltid 12
 Gäller: AB, EF
 Obligatoriskt: ja
 Ändras över tiden: ja
-Styr: R-FRIST-05, R-FRIST-06, R-FRIST-09, R-FRIST-10, R-FRIST-12, R-FRIST-13, R-FRIST-14
+Styr: R-BFL-02, R-BFL-03, R-FRIST-04, R-FRIST-05, R-FRIST-06, R-FRIST-09, R-FRIST-10, R-FRIST-11, R-FRIST-12, R-FRIST-13, R-FRIST-14
 Fråga: Vilken månad slutar räkenskapsåret?
 
 ## Bokföringen
@@ -70,7 +71,7 @@ Gäller: AB, EF
 Obligatoriskt: ja
 Ändras över tiden: ja
 Styr: R-BFL-02
-Fråga: Hur länge får bokföringen vänta: inte alls, 50 dagar efter månaden, 50 dagar efter kvartalet eller 60 dagar efter året?
+Fråga: Vilken senareläggning av bokföringen har bolaget valt: ingen (så snart det kan ske), efter månaden, efter kvartalet eller efter året?
 
 ### Normal nettoomsättning per år
 Kod: normal_turnover
@@ -107,8 +108,8 @@ Typ: ja/nej
 Gäller: AB, EF
 Obligatoriskt: ja
 Ändras över tiden: ja
-Styr: R-FRIST-04, R-FRIST-05, R-FRIST-06
-Fråga: Köper eller säljer bolaget varor eller tjänster till eller från företag i andra EU-länder, till exempel molntjänster från Irland?
+Styr: R-BFL-02, R-FRIST-04, R-FRIST-05, R-FRIST-06
+Fråga: Köper eller säljer bolaget varor som skickas mellan EU-länder, eller tjänster från eller till företag i andra EU-länder, till exempel molntjänster från Irland?
 
 ### Momsunderlag över 40 mnkr
 Kod: large_taxpayer
@@ -117,7 +118,7 @@ Gäller: AB, EF
 Obligatoriskt: ja
 Ändras över tiden: ja
 Styr: R-FRIST-01, R-FRIST-02, R-FRIST-03, R-FRIST-07, R-FRIST-08, R-FRIST-09
-Fråga: Väntas momsunderlaget i år bli mer än 40 miljoner kronor, utan inköp från andra EU-länder och import?
+Fråga: Väntas momsunderlaget för beskattningsåret bli mer än 40 miljoner kronor, utan inköp från andra EU-länder och import?
 
 ## Sammanhang
 
