@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Prepare an empty server with Ubuntu: Docker, the settings and the image. Run as root.
+#
+#   drift/installera ADDRESS LOGIN-DOMAIN
+#
+# Passwords are made here and never leave the server. Nothing is started, so a copy can
+# be restored first. The copies need settings of their own, see README.md.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")"
+address=${1:?} login=${2:?}
+
+# At the first start of a server there is no HOME, and Ubuntu may be busy updating itself.
+export HOME=${HOME:-/root} DEBIAN_FRONTEND=noninteractive
+apt-get update -q
+apt-get install -qy -o DPkg::Lock::Timeout=600 docker.io docker-buildx docker-compose-v2 curl unattended-upgrades
+
+if [ ! -e .env ]; then
+    password() { od -An -tx1 -N24 /dev/urandom | tr -d ' \n'; }
+    missing=saknas
+    cat >.env.ny <<SETTINGS
+ADRESS=$address
+AUTH_ISSUER=https://$login/
+AUTH_JWKS_URL=https://$login/.well-known/jwks.json
+DB_ADMIN_PASSWORD=$(password)
+DB_OWNER_PASSWORD=$(password)
+DB_APP_PASSWORD=$(password)
+S3_ENDPOINT=$missing
+S3_REGION=$missing
+S3_BUCKET=$missing
+S3_ACCESS_KEY=$missing
+S3_SECRET_KEY=$missing
+KOPIA_PUBLIK_NYCKEL=$missing
+SIGNAL_APP=
+SIGNAL_KOPIA=
+SETTINGS
+    mv .env.ny .env
+fi
+docker compose build app
+echo "Klart. Återställ en kopia med drift/aterstall, eller starta med drift/uppdatera."
