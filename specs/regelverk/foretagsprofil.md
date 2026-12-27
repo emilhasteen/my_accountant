@@ -1,7 +1,7 @@
 ---
 id: regelverk/foretagsprofil
 titel: Mall för företagsprofilen per tenant
-status: klar för bygg
+status: byggd
 beroenden: [regelverk/bokforingslagen, regelverk/frister]
 äger:
   - regelverk/foretagsprofil.md
