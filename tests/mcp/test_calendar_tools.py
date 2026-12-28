@@ -1,0 +1,901 @@
+"""Acceptance tests for the calendar of a company, bound to specs/mcp/kalender.feature.
+
+Everything goes through the MCP server, as when Claude uses it. The time comes from the
+dependency ``calendar_tools.now``, which the tests replace.
+
+The spec names the tools, the parameters and what they do. The shape around them, where the
+spec is silent, is fixed here:
+
+* ``visa_kalender`` answers ``idag``, ``raknat_fran``, ``rader`` and ``beraknade_rakenskapsar``.
+  A row has ``nummer``, ``kod``, ``aktivitet``, ``period``, ``sista_dag``, ``status`` and
+  ``regel`` (None for the company's own). ``sista_dag`` is the day that applies. Only with an own
+  day are there ``ordinarie_dag`` (the day of the law) and ``anledning``, only when done
+  ``klar`` (``vem``, ``nar``), and only with cases ``arenden`` (``nummer``, ``titel``, ``status``).
+* ``fran`` and ``till`` show exactly those days. With only ``till``, the rest is as without dates.
+* The calendar begins on the first day of the profile, ``raknat_fran``. A period that ended
+  before it is not shown, and nothing of the company's own can begin before it.
+* ``klarmarkera`` answers ``andrade`` and ``oforandrade``, rows without ``nummer``, in the
+  order of the codes. A row with open cases still has them in ``arenden``.
+* ``lagg_till_aktivitet``, ``andra_aktivitet`` and ``avsluta_aktivitet`` answer ``aktivitet``
+  and ``kommande``, the next days, at most three.
+* ``satt_egen_dag`` and ``koppla_arende`` answer the row, without ``nummer``.
+* An activity is pointed out by the name that the calendar shows. Names are unique in a company.
+* What is refused has a code in ``errors``. What does not exist is ``NOT_FOUND``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from typing import Any, cast
+from uuid import UUID
+
+import pytest
+from conftest import AUDITOR, EMIL, Claude, Database, Login, Server, ToolFailed, running
+from mcp.types import Tool
+from pytest_bdd import given, parsers, scenarios, then, when
+
+from my_accountant.api.access import Role
+from my_accountant.db.copy import LedgerCopy, Snapshot
+from my_accountant.db.session import tenant_session
+from my_accountant.ledger.company import CompanyForm
+from my_accountant.ledger.periods import FinancialYear, YearDeviation
+from my_accountant.mcp import calendar_tools
+
+scenarios("mcp/kalender.feature")
+
+TOOLS = {
+    "visa_kalender",
+    "klarmarkera",
+    "lagg_till_aktivitet",
+    "andra_aktivitet",
+    "satt_egen_dag",
+    "koppla_arende",
+    "avsluta_aktivitet",
+}
+START = "2027-01-01"
+CUSTOM = "Skicka underlag till revisorn"
+FACTS: dict[str, object] = {
+    "bolagsform": "aktiebolag",
+    "organisationsnummer": "556000-0001",
+    "rakenskapsarets_sista_manad": 12,
+    "bokforingsmetod": "faktureringsmetoden",
+    "momsperiod": "kvartal",
+    "senarelaggning": "månad",
+    "nettoomsattning": "900 000,00",
+    "arbetsgivare": False,
+    "preliminarskatt": False,
+    "eu_handel": False,
+    "over_40_mnkr": False,
+}
+
+type Row = dict[str, Any]
+
+
+def fact(name: str, value: object, start: str = START) -> dict[str, object]:
+    fixed = name in {"bolagsform", "organisationsnummer"}
+    return {"uppgift": name, "varde": value} | ({} if fixed else {"fran": start})
+
+
+def key(row: Row) -> tuple[str, str]:
+    return row["aktivitet"], row["period"]
+
+
+@dataclass
+class Company:
+    """A company with a chat of its own."""
+
+    server: Server
+    tenant: UUID
+    claude: Claude
+
+    def know(self, *facts: dict[str, object]) -> None:
+        """Save facts about the company, as the onboarding does."""
+        proposal = self.claude.change(
+            "foresla_bolagsuppgifter", uppgifter=list(facts), anledning="Test"
+        )
+        self.claude.change("godkann_bolagsuppgifter", forslag=proposal["forslag"])
+
+    def onboard(self, start: str = START, **facts: object) -> None:
+        self.know(*(fact(name, value, start) for name, value in (FACTS | facts).items()))
+
+    def today(self, day: str) -> None:
+        # Shortly before midnight in Sweden, which is still the same day.
+        at = datetime.fromisoformat(f"{day}T21:30:00+00:00")
+        self.server.app.dependency_overrides[calendar_tools.now] = lambda: at
+
+    def show(self, **dates: str) -> dict[str, Any]:
+        return self.claude.use("visa_kalender", **dates)
+
+    def rows(self, **dates: str) -> list[Row]:
+        return self.show(**dates)["rader"]
+
+    def row(self, activity: str, period: str, **dates: str) -> Row:
+        dates = dates or {"fran": START, "till": "2028-12-31"}
+        [row] = [row for row in self.rows(**dates) if key(row) == (activity, period)]
+        return row
+
+    def mark(self, *rows: Row, done: bool = True) -> dict[str, Any]:
+        codes = [row["kod"] for row in rows]
+        return self.claude.change("klarmarkera", rader=codes, klar=done)
+
+    def add(self, name: str = CUSTOM, first: str = "2027-01-31", **more: str) -> dict[str, Any]:
+        arguments = {"intervall": "månad"} | more
+        return self.claude.change("lagg_till_aktivitet", namn=name, forsta_datum=first, **arguments)
+
+    def edit(self, name: str, start: str, **changes: str) -> dict[str, Any]:
+        return self.claude.change("andra_aktivitet", aktivitet=name, fran=start, **changes)
+
+    def end(self, name: str, start: str) -> dict[str, Any]:
+        return self.claude.change("avsluta_aktivitet", aktivitet=name, fran=start)
+
+    def own_day(self, day: str | None, activity: str = "moms", period: str = "2027-Q1") -> Row:
+        arguments = {"aktivitet": activity, "period": period, "anledning": "beviljat anstånd"}
+        return self.claude.change("satt_egen_dag", dag=day, **arguments)
+
+    def link(self, case: int, activity: str = "moms", period: str = "2027-Q1") -> Row:
+        return self.claude.change("koppla_arende", aktivitet=activity, period=period, arende=case)
+
+    def cases(self, count: int = 1) -> None:
+        """Cases with the numbers from 1."""
+        passage = "Kvittot för hotellet i Malmö saknas."
+        text_id = self.claude.change("lagg_in_text", text=passage)["text_id"]
+        draft = {"titel": "Kvitto från hotellet", "kallstycken": [{"fran": passage}]}
+        self.claude.change("dela_upp", text_id=text_id, arenden=[draft] * count)
+
+    def days(self, activity: str, till: str = "2027-12-31") -> list[str]:
+        rows = self.rows(fran=START, till=till)
+        return sorted(row["sista_dag"] for row in rows if row["aktivitet"] == activity)
+
+    def fetch_years(self, *years: FinancialYear) -> None:
+        snapshot = Snapshot(years, None, (), datetime(2027, 1, 1, tzinfo=UTC), False)
+        with tenant_session(self.server.db.sync, self.tenant) as conn:
+            LedgerCopy(conn).save(snapshot)
+
+
+@dataclass
+class Ctx:
+    a: Company
+    b: Company
+    shown: list[Row] = field(default_factory=lambda: [])
+    before: list[Row] = field(default_factory=lambda: [])
+    answer: dict[str, Any] = field(default_factory=lambda: {})
+    failure: ToolFailed | None = None
+    tools: list[Tool] = field(default_factory=lambda: [])
+
+
+def new_company(server: Server) -> Company:
+    tenant = server.db.new_tenant()
+    server.role(tenant, EMIL, Role.MANAGER)
+    return Company(server, tenant, Claude(server, tenant))
+
+
+def codes(failure: ToolFailed) -> list[str]:
+    return [error["code"] for error in failure.problem["errors"]]
+
+
+@pytest.fixture(scope="module")
+def server(db: Database, login_service: Login) -> Iterator[Server]:
+    with running(db, login_service) as server:
+        yield server
+
+
+@pytest.fixture
+def a(server: Server) -> Company:
+    """A limited company that reports VAT every quarter, and has nothing else every month."""
+    company = new_company(server)
+    company.onboard()
+    company.today("2027-05-10")
+    return company
+
+
+@pytest.fixture
+def b(server: Server) -> Company:
+    company = new_company(server)
+    company.onboard()
+    return company
+
+
+@pytest.fixture
+def ctx(a: Company, b: Company) -> Ctx:
+    return Ctx(a, b)
+
+
+def five_rows(company: Company) -> list[Row]:
+    company.add(first="2027-05-31")
+    rows = company.rows(fran="2027-05-10", till="2027-08-20")
+    assert [key(row) for row in rows] == [
+        ("moms", "2027-Q1"),
+        (CUSTOM, "2027-05"),
+        (CUSTOM, "2027-06"),
+        (CUSTOM, "2027-07"),
+        ("moms", "2027-Q2"),
+    ]
+    return rows
+
+
+def five_again(company: Company) -> list[Row]:
+    return company.rows(fran="2027-05-10", till="2027-08-20")
+
+
+# --- Scenarios ---
+
+
+@given(parsers.parse('en session för tenant A där momsen för "{period}" inte är markerad som klar'))
+@given(parsers.parse('en session för tenant A med momsen för "{period}" senast "2027-05-12"'))
+def _(ctx: Ctx, period: str) -> None:
+    row = ctx.a.row("moms", period)
+    assert (row["status"], row["sista_dag"]) == ("kommande", "2027-05-12")
+
+
+@given("en session för tenant A")
+@given("en session för tenant A med kvartalsmoms")
+def _(ctx: Ctx) -> None:
+    pass
+
+
+@given(parsers.parse('att tenant A har markerat momsen för "{period}" som klar'))
+@when(parsers.parse('momsen för "{period}" markeras som klar'))
+def _(ctx: Ctx, period: str) -> None:
+    ctx.a.mark(ctx.a.row("moms", period))
+
+
+@given("en visad lista för tenant A med fem rader")
+def _(ctx: Ctx) -> None:
+    ctx.shown = five_rows(ctx.a)
+
+
+@given("att raderna 1, 2 och 3 i en visad lista är klarmarkerade")
+def _(ctx: Ctx) -> None:
+    ctx.shown = five_rows(ctx.a)
+    ctx.a.mark(*ctx.shown[:3])
+
+
+@given(parsers.parse('en visad lista där rad 2 är momsen för "{period}"'))
+def _(ctx: Ctx, period: str) -> None:
+    ctx.a.add("Betala hyran", "2027-05-11")
+    ctx.shown = ctx.a.rows()
+    assert key(ctx.shown[1]) == ("moms", period)
+
+
+@given("att en ny aktivitet sedan har hamnat före den i kalendern")
+def _(ctx: Ctx) -> None:
+    ctx.a.add(first="2027-05-10")
+    assert key(ctx.a.rows()[1]) == ("Betala hyran", "2027-05")
+
+
+@given("en lista som visats för tenant B")
+def _(ctx: Ctx) -> None:
+    ctx.shown = ctx.b.rows()
+
+
+@given(parsers.parse('att tenant A har lagt till "{name}" varje månad'))
+def _(ctx: Ctx, name: str) -> None:
+    ctx.a.add(name)
+
+
+@given(parsers.parse('att tenant A har "{name}" varje månad från "{first}"'))
+def _(ctx: Ctx, name: str, first: str) -> None:
+    ctx.a.add(name, first)
+
+
+@given(parsers.parse('att momsen för "{period}" har en egen dag i tenant A'))
+def _(ctx: Ctx, period: str) -> None:
+    ctx.a.own_day("2027-06-14", period=period)
+
+
+@given("att tenant A är arbetsgivare")
+def _(ctx: Ctx) -> None:
+    ctx.a.know(fact("arbetsgivare", True))
+
+
+@given("en session för ett momsregistrerat bolag utan angiven momsperiod")
+def _(ctx: Ctx, server: Server) -> None:
+    # Known from July, but not for the first half of the year.
+    ctx.a = new_company(server)
+    known = {name: value for name, value in FACTS.items() if name != "momsperiod"}
+    ctx.a.know(
+        *(fact(name, value) for name, value in known.items()),
+        fact("momsperiod", "kvartal", "2027-07-01"),
+    )
+
+
+@given("listan över MCP-verktyg")
+def _(ctx: Ctx) -> None:
+    ctx.tools = ctx.a.claude.tools()
+
+
+@given(parsers.parse("ett öppet ärende med nummer {number:d} i tenant A"))
+def _(ctx: Ctx, number: int) -> None:
+    ctx.a.cases(number)
+
+
+@given("momsdeklarationen för oktober i kalendern för tenant A")
+def _(ctx: Ctx) -> None:
+    ctx.a.know(fact("momsperiod", "månad"))
+    ctx.shown = [ctx.a.row("moms", "2027-10")]
+
+
+@given(parsers.parse("att ärende {number:d} bara finns i tenant B"))
+def _(ctx: Ctx, number: int) -> None:
+    ctx.b.cases(number)
+
+
+@when(parsers.parse('kalendern visas den "{day}"'))
+def _(ctx: Ctx, day: str) -> None:
+    ctx.a.today(day)
+    ctx.shown = ctx.a.rows()
+
+
+@when("kalendern visas")
+def _(ctx: Ctx) -> None:
+    with pytest.raises(ToolFailed) as caught:
+        ctx.a.show()
+    ctx.failure = caught.value
+
+
+@when(parsers.parse('tenant B visar sin kalender den "{day}"'))
+def _(ctx: Ctx, day: str) -> None:
+    ctx.b.today(day)
+    ctx.shown = ctx.b.rows()
+
+
+@when(parsers.parse('markeringen tas bort den "{day}"'))
+def _(ctx: Ctx, day: str) -> None:
+    ctx.a.today(day)
+    ctx.a.mark(ctx.a.row("moms", "2027-Q1"), done=False)
+    ctx.shown = ctx.a.rows()
+
+
+@when("raderna 1, 2 och 3 markeras som klara")
+def _(ctx: Ctx) -> None:
+    ctx.answer = ctx.a.mark(*ctx.shown[:3])
+
+
+@when("rad 2 markeras som inte klar")
+def _(ctx: Ctx) -> None:
+    ctx.a.mark(ctx.shown[1], done=False)
+
+
+@when("rad 2 i den visade listan markeras som klar")
+def _(ctx: Ctx) -> None:
+    ctx.a.mark(ctx.shown[1])
+
+
+@when("rad 1 och en okänd kod markeras som klara")
+def _(ctx: Ctx) -> None:
+    with pytest.raises(ToolFailed) as caught:
+        ctx.a.mark(ctx.shown[0], {"kod": "ZZZZZZ"})
+    ctx.failure = caught.value
+
+
+@when("tenant A klarmarkerar rad 1 i den")
+def _(ctx: Ctx) -> None:
+    with pytest.raises(ToolFailed) as caught:
+        ctx.a.mark(ctx.shown[0])
+    ctx.failure = caught.value
+
+
+@when("tenant A och tenant B visar sina kalendrar")
+def _(ctx: Ctx) -> None:
+    ctx.shown, ctx.before = ctx.a.rows(), ctx.b.rows()
+
+
+@when(parsers.parse('intervallet ändras till kvartal från "{start}" med nästa datum "{following}"'))
+def _(ctx: Ctx, start: str, following: str) -> None:
+    ctx.a.edit(CUSTOM, start, intervall="kvartal", nasta_datum=following)
+
+
+@when(parsers.parse('den får den egna dagen "{day}" med anledningen "{reason}"'))
+def _(ctx: Ctx, day: str, reason: str) -> None:
+    assert ctx.a.own_day(day)["anledning"] == reason
+
+
+@when("den egna dagen tas bort")
+def _(ctx: Ctx) -> None:
+    ctx.a.own_day(None)
+
+
+@when(parsers.parse('företagsprofilen ändras så att bolaget inte är arbetsgivare från "{day}"'))
+def _(ctx: Ctx, day: str) -> None:
+    ctx.a.know(fact("arbetsgivare", False, day))
+
+
+@when(parsers.parse('aktiviteten "{name}" avslutas'))
+def _(ctx: Ctx, name: str) -> None:
+    ctx.before = ctx.a.rows()
+    with pytest.raises(ToolFailed) as caught:
+        ctx.a.end(name, "2027-06-01")
+    ctx.failure = caught.value
+
+
+@when("parametrarna granskas")
+def _(ctx: Ctx) -> None:
+    assert {tool.name for tool in ctx.tools} >= TOOLS
+
+
+@when(parsers.parse("användaren kopplar ärende {number:d} till den"))
+def _(ctx: Ctx, number: int) -> None:
+    ctx.a.link(number, period="2027-10")
+
+
+@when(parsers.parse("användaren kopplar ärende {number:d} till en aktivitet i tenant A"))
+def _(ctx: Ctx, number: int) -> None:
+    with pytest.raises(ToolFailed) as caught:
+        ctx.a.link(number)
+    ctx.failure = caught.value
+
+
+@then(parsers.parse('står momsen för "{period}" först med status "{status}"'))
+def _(ctx: Ctx, period: str, status: str) -> None:
+    first = ctx.shown[0]
+    assert (key(first), first["status"]) == (("moms", period), status)
+    assert first["nummer"] == 1
+
+
+@then(parsers.parse('visar kalendern den med status "{status}" och vem som markerade den'))
+def _(ctx: Ctx, status: str) -> None:
+    row = ctx.a.row("moms", "2027-Q1")
+    assert (row["status"], row["klar"]["vem"]) == (status, EMIL)
+
+
+@then(parsers.parse('har momsen för "{period}" status "{status}"'))
+def _(ctx: Ctx, period: str, status: str) -> None:
+    [row] = [row for row in ctx.shown if key(row) == ("moms", period)]
+    assert row["status"] == status
+    assert "klar" not in row
+
+
+@then("är de tre aktiviteterna klara och rad 4 och 5 oförändrade")
+def _(ctx: Ctx) -> None:
+    rows = five_again(ctx.a)
+    assert [row["status"] for row in rows[:3]] == ["klar"] * 3
+    assert rows[3:] == ctx.shown[3:]
+
+
+@then("svaret räknar upp de tre med aktivitet och period")
+def _(ctx: Ctx) -> None:
+    assert [key(row) for row in ctx.answer["andrade"]] == [key(row) for row in ctx.shown[:3]]
+    assert ctx.answer["oforandrade"] == []
+
+
+@then("har rad 2 den status den hade före, och rad 1 och 3 är klara")
+def _(ctx: Ctx) -> None:
+    rows = five_again(ctx.a)
+    assert rows[1] == ctx.shown[1]
+    assert [rows[0]["status"], rows[2]["status"]] == ["klar", "klar"]
+
+
+@then(parsers.parse('är momsen för "{period}" klar och den nya aktiviteten oförändrad'))
+def _(ctx: Ctx, period: str) -> None:
+    assert ctx.a.row("moms", period)["status"] == "klar"
+    assert ctx.a.row(CUSTOM, "2027-05")["status"] == "kommande"
+
+
+@then("säger svaret vilken kod som inte finns")
+def _(ctx: Ctx) -> None:
+    assert ctx.failure is not None
+    [error] = ctx.failure.problem["errors"]
+    assert error["code"] == "UNKNOWN_ROW"
+    assert "ZZZZZZ" in error["message"]
+    assert ctx.shown[0]["kod"] not in error["message"]
+
+
+@then("rad 1 är oförändrad")
+def _(ctx: Ctx) -> None:
+    assert five_again(ctx.a) == ctx.shown
+
+
+@then("säger svaret att koden inte finns")
+def _(ctx: Ctx) -> None:
+    assert ctx.failure is not None
+    assert codes(ctx.failure) == ["UNKNOWN_ROW"]
+
+
+@then("inget ändras hos tenant B")
+def _(ctx: Ctx) -> None:
+    assert ctx.b.rows() == ctx.shown
+
+
+@then("finns aktiviteten bara hos tenant A")
+def _(ctx: Ctx) -> None:
+    assert CUSTOM in {row["aktivitet"] for row in ctx.shown}
+    assert CUSTOM not in {row["aktivitet"] for row in ctx.before}
+
+
+@then(parsers.parse('infaller den "{first}", "{second}", "{third}" och "{fourth}" fram till juli'))
+def _(ctx: Ctx, first: str, second: str, third: str, fourth: str) -> None:
+    assert ctx.a.days(CUSTOM, till="2027-07-31") == [first, second, third, fourth]
+
+
+@then(
+    parsers.parse('har den status "{status}", den egna dagen "{day}" och lagens dag "{ordinary}"')
+)
+def _(ctx: Ctx, status: str, day: str, ordinary: str) -> None:
+    [row] = [row for row in ctx.shown if key(row) == ("moms", "2027-Q1")]
+    assert (row["status"], row["sista_dag"], row["ordinarie_dag"]) == (status, day, ordinary)
+    assert row["anledning"] == "beviljat anstånd"
+
+
+@then("gäller lagens dag igen")
+def _(ctx: Ctx) -> None:
+    row = ctx.a.row("moms", "2027-Q1")
+    assert row["sista_dag"] == "2027-05-12"
+    assert not {"ordinarie_dag", "anledning"} & set(row)
+
+
+@then(parsers.parse('är den sista arbetsgivardeklarationen den för "{period}"'))
+def _(ctx: Ctx, period: str) -> None:
+    rows = ctx.a.rows(fran=START, till="2028-06-30")
+    periods = [row["period"] for row in rows if row["aktivitet"] == "arbetsgivardeklaration"]
+    assert periods == [f"2027-{month:02}" for month in range(1, 7)]
+    assert periods[-1] == period
+
+
+@then("underkänns det och momsen finns kvar i kalendern")
+def _(ctx: Ctx) -> None:
+    assert ctx.failure is not None
+    assert codes(ctx.failure) == ["STATUTORY_ACTIVITY"]
+    assert ctx.a.rows() == ctx.before
+
+
+@then("anger svaret att momsperioden saknas och hänvisar till onboardingen")
+def _(ctx: Ctx) -> None:
+    assert ctx.failure is not None
+    [error] = ctx.failure.problem["errors"]
+    assert error["code"] == "INCOMPLETE_PROFILE"
+    assert "momsperiod" in error["message"]
+    assert "visa_bolagsuppgifter" in ctx.failure.problem["detail"]
+
+
+@then("har inget verktyg en parameter för tenant")
+def _(ctx: Ctx) -> None:
+    for tool in ctx.tools:
+        for name in cast("dict[str, Any]", tool.input_schema.get("properties", {})):
+            assert not {"tenant", "bolag", "foretag"} & set(name.lower().split("_")), tool.name
+
+
+@then(
+    parsers.parse(
+        "visar kalendern ärende {number:d} med titel och status vid momsdeklarationen för oktober"
+    )
+)
+def _(ctx: Ctx, number: int) -> None:
+    linked = {"nummer": number, "titel": "Kvitto från hotellet", "status": "öppet"}
+    row = ctx.a.row("moms", "2027-10")
+    assert row["arenden"] == [linked]
+    assert ctx.shown == [{name: value for name, value in row.items() if name != "arenden"}]
+
+
+@then("säger svaret att ärendet inte finns")
+def _(ctx: Ctx) -> None:
+    assert ctx.failure is not None
+    assert ctx.failure.problem["code"] == "NOT_FOUND"
+    assert "ärende 12" in ctx.failure.problem["detail"]
+
+
+@then("ingen koppling sparas")
+def _(ctx: Ctx) -> None:
+    ctx.a.cases(12)  # A link to number 12 would show now.
+    assert "arenden" not in ctx.a.row("moms", "2027-Q1")
+
+
+# --- What is shown ---
+
+
+def test_without_dates_the_coming_90_days_and_everything_overdue_are_shown(a: Company) -> None:
+    a.add(first="2027-01-31")
+    a.today("2027-04-01")
+    answer = a.show()
+    assert (answer["idag"], answer["raknat_fran"]) == ("2027-04-01", START)
+    assert [(row["nummer"], row["sista_dag"], row["status"]) for row in answer["rader"]] == [
+        (1, "2027-01-31", "försenad"),
+        (2, "2027-02-28", "försenad"),
+        (3, "2027-03-31", "försenad"),
+        (4, "2027-04-30", "kommande"),
+        (5, "2027-05-12", "kommande"),
+        (6, "2027-05-31", "kommande"),
+        (7, "2027-06-30", "kommande"),  # the 90th day
+    ]
+
+
+def test_an_activity_is_not_overdue_on_its_last_day(a: Company) -> None:
+    a.today("2027-05-12")
+    assert a.row("moms", "2027-Q1")["status"] == "kommande"
+    a.today("2027-05-13")
+    assert a.row("moms", "2027-Q1")["status"] == "försenad"
+
+
+def test_what_was_done_lately_is_shown_for_30_days(a: Company) -> None:
+    a.add(first="2027-01-31")
+    a.today("2027-04-01")
+    a.mark(a.row(CUSTOM, "2027-01"))
+    for day, visible in (("2027-05-01", True), ("2027-05-02", False)):
+        a.today(day)
+        assert ("2027-01" in {row["period"] for row in a.rows()}) == visible
+
+
+def test_dates_show_exactly_those_days(a: Company) -> None:
+    a.add(first="2027-01-31")
+    rows = a.rows(fran="2027-02-28", till="2027-05-12")
+    assert [row["sista_dag"] for row in rows] == [
+        "2027-02-28",
+        "2027-03-31",
+        "2027-04-30",
+        "2027-05-12",
+    ]
+
+
+def test_only_an_end_keeps_what_is_overdue(a: Company) -> None:
+    a.add(first="2027-03-31")
+    rows = a.rows(till="2027-12-31")
+    assert (rows[0]["status"], rows[0]["sista_dag"]) == ("försenad", "2027-03-31")
+    assert rows[-1]["sista_dag"] == "2027-12-31"
+
+
+def test_a_row_says_which_rule_it_follows(a: Company) -> None:
+    a.add()
+    assert a.row("moms", "2027-Q1")["regel"] == "R-FRIST-03"
+    assert a.row(CUSTOM, "2027-01")["regel"] is None
+
+
+def test_periods_before_the_profile_are_left_out(a: Company) -> None:
+    rows = a.rows(fran=START, till="2028-12-31")
+    vat = [row["period"] for row in rows if row["aktivitet"] == "moms"]
+    assert vat[0] == "2027-Q1"  # not 2026-Q4, which was due in February
+    meetings = [row["period"] for row in rows if row["aktivitet"] == "årsstämma"]
+    assert meetings == ["2027"]
+
+
+def test_a_period_that_the_profile_begins_in_is_shown(server: Server) -> None:
+    company = new_company(server)
+    company.onboard("2027-02-15", momsperiod="år")
+    company.today("2027-03-01")
+    assert company.row("moms", "2027")["sista_dag"] == "2028-08-17"
+
+
+@pytest.mark.parametrize(
+    "dates",
+    [{"fran": "2027-06-01", "till": "2027-05-01"}, {"till": "2031-01-01"}],
+)
+def test_impossible_dates_are_refused(a: Company, dates: dict[str, str]) -> None:
+    with pytest.raises(ToolFailed) as caught:
+        a.show(**dates)
+    assert codes(caught.value) == ["INVALID_DATE"]
+
+
+def test_a_company_without_a_profile_is_sent_to_the_onboarding(server: Server) -> None:
+    with pytest.raises(ToolFailed) as caught:
+        new_company(server).show()
+    problem = caught.value.problem
+    assert set(codes(caught.value)) == {"INCOMPLETE_PROFILE"}
+    missing = " ".join(error["message"] for error in problem["errors"])
+    assert all(name in missing for name in FACTS)
+    assert "bransch" not in missing
+    assert "visa_bolagsuppgifter" in problem["detail"]
+
+
+# --- Financial years ---
+
+
+def test_the_answer_says_which_years_are_not_in_fortnox(a: Company) -> None:
+    dates = {"fran": START, "till": "2028-06-30"}
+    first, second = "2027-01-01–2027-12-31", "2028-01-01–2028-12-31"
+    assert a.show(**dates)["beraknade_rakenskapsar"] == [first, second]
+    a.fetch_years(FinancialYear(date(2027, 1, 1), date(2027, 12, 31), CompanyForm.AB))
+    assert a.show(**dates)["beraknade_rakenskapsar"] == [second]
+    assert a.show(fran=START, till="2027-12-31")["beraknade_rakenskapsar"] == []
+
+
+def test_the_years_of_fortnox_decide(a: Company) -> None:
+    started = FinancialYear(
+        date(2026, 9, 14), date(2027, 12, 31), CompanyForm.AB, YearDeviation.STARTED
+    )
+    a.fetch_years(started)
+    row = a.row("årsstämma", "2026-09/2027-12")
+    assert row["sista_dag"] == "2028-06-30"
+
+
+def test_another_year_end_than_in_fortnox_is_asked_about(a: Company) -> None:
+    a.fetch_years(FinancialYear(date(2026, 7, 1), date(2027, 6, 30), CompanyForm.AB))
+    with pytest.raises(ToolFailed) as caught:
+        a.show()
+    [error] = caught.value.problem["errors"]
+    assert error["code"] == "INCOMPLETE_PROFILE"
+    assert "rakenskapsarets_sista_manad" in error["message"]
+
+
+def test_a_new_year_end_begins_after_the_year_that_runs(a: Company) -> None:
+    a.know(fact("rakenskapsarets_sista_manad", 6, "2028-01-01"))
+    rows = a.rows(fran=START, till="2030-01-31")
+    meetings = [row["period"] for row in rows if row["aktivitet"] == "årsstämma"]
+    assert meetings == ["2027", "2028-01/2028-06", "2028-07/2029-06"]
+
+
+# --- Codes and marks ---
+
+
+def test_a_code_always_gives_the_activity_of_its_row(a: Company) -> None:
+    a.know(fact("arbetsgivare", True), fact("preliminarskatt", True))
+    a.add()
+    rows = a.rows(fran=START, till="2029-12-31")
+    assert len(rows) > 100
+    assert len({row["kod"] for row in rows}) == len(rows)
+    assert all(len(row["kod"]) == 6 for row in rows)
+    # What is chosen lies anywhere in the list and comes in any order.
+    chosen = rows[::7][::-1]
+    assert [key(row) for row in a.mark(*chosen)["andrade"]] == [key(row) for row in chosen]
+    after = a.rows(fran=START, till="2029-12-31")
+    done = {key(row) for row in after if row["status"] == "klar"}
+    assert done == {key(row) for row in chosen}
+    a.add("Betala hyran", START)
+    codes = {key(row): row["kod"] for row in a.rows(fran=START, till="2029-12-31")}
+    assert all(codes[key(row)] == row["kod"] for row in rows)
+
+
+def test_a_mark_says_what_was_already_so(a: Company) -> None:
+    rows = five_rows(a)
+    a.mark(rows[0])
+    answer = a.mark(rows[0], rows[1], rows[1])
+    assert [key(row) for row in answer["andrade"]] == [key(rows[1])]
+    assert [key(row) for row in answer["oforandrade"]] == [key(rows[0])]
+
+
+def test_marking_again_keeps_who_did_it_first(a: Company, server: Server) -> None:
+    server.role(a.tenant, AUDITOR, Role.MANAGER)
+    row = a.row("moms", "2027-Q1")
+    a.mark(row)
+    colleague = Company(server, a.tenant, Claude(server, a.tenant, AUDITOR))
+    colleague.mark(row)
+    assert a.row("moms", "2027-Q1")["klar"]["vem"] == EMIL
+
+
+def test_who_undid_a_mark_is_saved(a: Company, server: Server) -> None:
+    row = a.row("moms", "2027-Q1")
+    a.mark(row)
+    a.mark(row, done=False)
+    with tenant_session(server.db.app, a.tenant) as conn:
+        history = calendar_tools.CompanyCalendar(conn, datetime.now(UTC)).history(row["kod"])
+    assert [(mark.done, mark.by) for mark in history] == [(True, EMIL), (False, EMIL)]
+    assert history[0].at <= history[1].at
+
+
+def test_a_reader_can_look_but_not_mark(a: Company, server: Server) -> None:
+    server.role(a.tenant, AUDITOR, Role.READER)
+    reader = Company(server, a.tenant, Claude(server, a.tenant, AUDITOR))
+    rows = reader.rows()
+    with pytest.raises(ToolFailed) as caught:
+        reader.mark(rows[0])
+    assert caught.value.problem["code"] == "READ_ONLY"
+    assert a.rows() == rows
+
+
+# --- The company's own activities ---
+
+
+def test_a_new_activity_answers_with_its_next_days(a: Company) -> None:
+    answer = a.add(first="2027-01-31", sista_datum="2027-06-30")
+    assert answer["aktivitet"] == CUSTOM
+    assert answer["kommande"] == ["2027-05-31", "2027-06-30"]
+    assert a.days(CUSTOM)[-1] == "2027-06-30"
+
+
+@pytest.mark.parametrize("name", [CUSTOM, CUSTOM.upper(), "moms", "Moms "])
+def test_a_name_points_out_one_activity(a: Company, name: str) -> None:
+    a.add()
+    with pytest.raises(ToolFailed) as caught:
+        a.add(name)
+    assert codes(caught.value) == ["NAME_TAKEN"]
+
+
+def test_an_activity_cannot_begin_before_the_calendar(a: Company) -> None:
+    with pytest.raises(ToolFailed) as caught:
+        a.add(first="2026-12-31")
+    assert codes(caught.value) == ["INVALID_DATE"]
+
+
+def test_a_new_name_keeps_the_days_and_what_is_done(a: Company) -> None:
+    a.add()
+    a.mark(a.row(CUSTOM, "2027-01"))
+    a.edit(CUSTOM, "2027-02-01", namn="Mejla revisorn")
+    assert a.row(CUSTOM, "2027-01")["status"] == "klar"
+    # Still the last day of each month, although February is short.
+    assert a.days("Mejla revisorn", till="2027-04-30") == ["2027-02-28", "2027-03-31", "2027-04-30"]
+    a.end("Mejla revisorn", "2027-03-01")
+    assert a.days("Mejla revisorn") == ["2027-02-28"]
+
+
+@pytest.mark.parametrize(
+    ("changes", "code"),
+    [
+        ({}, "NOTHING_TO_CHANGE"),
+        ({"intervall": "kvartal"}, "INVALID_DATE"),  # no next day
+        ({"nasta_datum": "2027-04-14"}, "INVALID_DATE"),  # before the change
+        ({"nasta_datum": "2027-04-30"}, "INVALID_DATE"),  # April already has a day
+    ],
+)
+def test_a_change_that_is_not_clear_is_refused(
+    a: Company, changes: dict[str, str], code: str
+) -> None:
+    a.add(first="2027-01-10")
+    before = a.days(CUSTOM)
+    with pytest.raises(ToolFailed) as caught:
+        a.edit(CUSTOM, "2027-04-15", **changes)
+    assert codes(caught.value) == [code]
+    assert a.days(CUSTOM) == before
+
+
+def test_an_ended_activity_keeps_its_past_and_can_begin_again(a: Company) -> None:
+    a.add()
+    a.mark(a.row(CUSTOM, "2027-01"))
+    assert a.end(CUSTOM, "2027-03-01")["kommande"] == []
+    assert a.days(CUSTOM) == ["2027-01-31", "2027-02-28"]
+    a.edit(CUSTOM, "2027-09-01", intervall="kvartal", nasta_datum="2027-09-15")
+    assert a.days(CUSTOM) == ["2027-01-31", "2027-02-28", "2027-09-15", "2027-12-15"]
+    assert a.row(CUSTOM, "2027-01")["status"] == "klar"
+
+
+def test_what_follows_the_law_cannot_be_changed(a: Company) -> None:
+    with pytest.raises(ToolFailed) as caught:
+        a.edit("moms", "2027-06-01", namn="Momsen")
+    [error] = caught.value.problem["errors"]
+    assert error["code"] == "STATUTORY_ACTIVITY"
+    assert "egen dag" in error["message"]
+
+
+def test_an_unknown_activity_or_period_does_not_exist(a: Company) -> None:
+    a.add()
+    attempts = (
+        lambda: a.end("Finns inte", "2027-06-01"),
+        lambda: a.own_day("2027-06-14", activity="Finns inte"),
+        lambda: a.own_day("2027-06-14", period="2027-05"),
+        lambda: a.own_day("2027-06-14", activity=CUSTOM, period="2027-Q1"),
+    )
+    for attempt in attempts:
+        with pytest.raises(ToolFailed) as caught:
+            attempt()
+        assert caught.value.problem["code"] == "NOT_FOUND"
+
+
+# --- Own days and cases ---
+
+
+def test_an_own_day_decides_where_the_activity_is_shown(a: Company) -> None:
+    row = a.own_day("2027-05-05")
+    assert (row["status"], row["ordinarie_dag"]) == ("försenad", "2027-05-12")
+    a.own_day("2027-12-01")
+    assert key(row) not in {key(row) for row in a.rows()}
+    assert key(row) in {key(row) for row in a.rows(fran="2027-12-01", till="2027-12-01")}
+    assert a.own_day(None)["sista_dag"] == "2027-05-12"
+
+
+def test_an_open_case_does_not_stop_a_mark_but_is_mentioned(a: Company) -> None:
+    a.cases(2)
+    a.link(1)
+    a.link(2)
+    a.claude.change("uppdatera_arende", nummer=2, andringar={"status": "klart"})
+    [row] = a.mark(a.row("moms", "2027-Q1"))["andrade"]
+    assert row["status"] == "klar"
+    assert [case["nummer"] for case in row["arenden"] if case["status"] != "klart"] == [1]
+
+
+def test_a_link_can_be_removed_and_leaves_the_case_as_it_is(a: Company) -> None:
+    a.cases()
+    before = a.claude.use("visa_arende", nummer=1)
+    a.link(1)
+    a.claude.change("koppla_arende", aktivitet="moms", period="2027-Q1", arende=1, ta_bort=True)
+    assert "arenden" not in a.row("moms", "2027-Q1")
+    assert a.claude.use("visa_arende", nummer=1) == before
+
+
+def test_the_tools_say_how_the_rows_are_used(a: Company) -> None:
+    tools = {tool.name: tool.description or "" for tool in a.claude.tools()}
+    assert "nummer" in tools["visa_kalender"] and "tabell" in tools["visa_kalender"]
+    assert "senast" in tools["klarmarkera"] and "ångra" in tools["klarmarkera"].lower()
+
+
+def test_the_time_is_that_of_sweden(a: Company, server: Server) -> None:
+    late = datetime(2027, 5, 12, 22, 30, tzinfo=UTC)
+    server.app.dependency_overrides[calendar_tools.now] = lambda: late
+    assert a.show()["idag"] == str(late.date() + timedelta(days=1))
