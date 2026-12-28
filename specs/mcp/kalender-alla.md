@@ -1,7 +1,7 @@
 ---
 id: mcp/kalender-alla
 titel: Lista frister för alla bolag på en gång via Claude
-status: utkast
+status: klar för bygg
 beroenden: [mcp/kalender, mcp/server, api/grund]
 äger:
   - src/my_accountant/mcp/all_companies.py
@@ -42,7 +42,7 @@ Bokföring, ärenden och företagsprofiler går inte att nå härifrån.
 
 - En egen anslutning på `/alla-bolag/mcp`, med en egen mottagare (`aud`) i token. En token
   härifrån ger 401 på ett bolags adress, och tvärtom.
-- `visa_alla_kalendrar(från, till)`: bolag, aktivitet, period, sista dag och status, som i
+- `visa_alla_kalendrar(fran?, till?)`: bolag, aktivitet, period, sista dag och status, som i
   `visa_kalender`. Utan datum visas 90 dagar framåt och allt försenat.
 - `utan_kalender`: bolag som saknar uppgifter, med vilken uppgift som saknas. Ett bolag
   utelämnas aldrig tyst, och de andra bolagen visas ändå.
@@ -54,16 +54,6 @@ Bokföring, ärenden och företagsprofiler går inte att nå härifrån.
 
 ## Utanför
 
-- Att bocka av eller lägga till. Det görs i bolagets egen chatt (`mcp/kalender`).
+- Att bocka av, ändra eller lägga till. Det görs i bolagets egen chatt (`mcp/kalender`).
 - Andra uppgifter över flera bolag, som saldon och ärenden.
 - Påminnelser och prenumerationslänk till en vanlig kalender.
-
-## Öppna frågor
-
-1. Hur ska listan nås? A) en egen anslutning, "Alla bolag", som bara kan läsa kalendern
-   (rekommenderas), B) Claude frågar varje bolags anslutning i samma chatt. Inget nytt
-   byggs, men alla bolags verktyg är då på samtidigt, C) listan finns i varje bolags
-   anslutning. Då syns andra bolag i en chatt som gäller ett.
-2. Hur får bolagen sina uppgifter till kalendern? A) Claude frågar efter dem först, och
-   Fortnox fyller i dem när kopplingen finns (rekommenderas), B) vänta på Fortnox, som
-   `mcp/onboarding` kräver i dag.

@@ -1,6 +1,6 @@
 # 0016: En läsande anslutning för alla bolags kalendrar
 
-Status: föreslagen
+Status: accepterad
 Kompletterar: 0012
 
 ## Sammanhang

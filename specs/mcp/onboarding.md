@@ -1,12 +1,12 @@
 ---
 id: mcp/onboarding
-titel: Onboarding av ett nytt bolag med uppgifter från Fortnox
+titel: Lägg in och ändra ett bolags uppgifter via Claude
 status: klar för bygg
-beroenden: [mcp/lasverktyg, minne/foretagsprofil, fortnox/adapter]
+beroenden: [mcp/lasverktyg, minne/foretagsprofil]
 äger:
   - src/my_accountant/mcp/onboarding_tools.py
   - tests/mcp/test_onboarding_tools.py
-kontext: [docs/arkitektur.md, docs/adr/0009-fortnox-ar-master.md]
+kontext: [docs/arkitektur.md, specs/minne/foretagsprofil.md, regelverk/foretagsprofil.md]
 ensam: false
 ---
 
@@ -14,39 +14,38 @@ ensam: false
 
 ## Mål
 
-När ett nytt bolag läggs till samlas de uppgifter in som resten av appen behöver:
-bolagsform, räkenskapsår, bokföringsmetod, momsperiod, om bolaget är arbetsgivare,
-betalar preliminärskatt, handlar inom EU eller har ett momsunderlag över 40 mnkr.
-Det som finns i Fortnox hämtas därifrån, resten frågar Claude om. Emil bekräftar allt
-innan det sparas i företagsprofilen.
+Claude frågar Emil om de uppgifter som resten av appen behöver, till exempel momsperiod
+och om bolaget är arbetsgivare, och sparar dem i företagsprofilen när han har bekräftat.
+Samma verktyg används när något ändras senare. Det fungerar innan bolaget är kopplat till
+Fortnox.
 
 ## Checklista
 
-- Vem: Emil via Claude.
-- Startar: ett verktygsanrop när bolaget är kopplat till Fortnox, vilket krävs. Kan köras igen när
-  något ändras, till exempel momsperioden.
-- Bolagsformer: AB och enskild firma, med olika obligatoriska uppgifter.
-- Bokföringsmetod: hämtas per räkenskapsår och bekräftas.
+- Vem: Emil via Claude. En läsare kan se uppgifterna men inte ändra dem.
+- Startar: ett verktygsanrop när bolaget är nytt eller när en uppgift ska ändras.
+- Bolagsformer: AB och enskild firma, med obligatoriska uppgifter enligt mallen.
+- Bokföringsmetod: en av uppgifterna.
 - Lagregler: inga egna. Uppgifterna styr vilka frister som gäller
   (`regelverk/frister`).
 - Oåterkalleligt: inget. Profilen är versionerad, och inget skrivs till Fortnox.
-- Test: inspelade Fortnox-svar; en uppgift som saknas blir en fråga och får aldrig
-  ett antaget värde.
+- Test: scenarierna via MCP-klienten. Invariant: en uppgift som saknas blir en fråga och
+  får aldrig ett antaget värde.
 
 ## Gränssnitt
 
-- `starta_onboarding()`: hämtar från Fortnox och returnerar varje uppgift med värde,
-  källa (`Fortnox` eller `saknas`) och vad som återstår att fråga om.
-- `spara_onboarding(uppgifter)`: sparar en ny version av profilen efter bekräftelse.
-  En ändrad momsperiod får ett startdatum, så att äldre perioder inte räknas om.
-- Utan en Fortnox-koppling blir svaret felet `FORTNOX_NOT_CONNECTED`. Inget sparas.
-- En uppgift som Fortnox API inte lämnar ut markeras `saknas` och blir en fråga. Vilka
-  uppgifter som finns avgörs av Fortnox OpenAPI-spec i `fortnox/adapter`; räkna inte
-  med att momsperioden är en av dem.
+- `visa_bolagsuppgifter()`: varje fält i mallen med värde, från vilket datum det gäller,
+  och frågan att ställa för det som saknas.
+- `foresla_bolagsuppgifter(uppgifter, anledning)`: ett förslag med gammalt och nytt värde
+  per fält. Ett fält som ändras över tiden har ett startdatum, så att äldre perioder inte
+  räknas om. Inget gäller ännu.
+- `godkann_bolagsuppgifter(forslag)`: en ny version av profilen. Claude anropar det först
+  när Emil har sett förslaget och sagt ja.
+- Verktygen bygger på `ProfileStore` och lämnar dess fel vidare med fältets namn.
+- Organisationsnumret för en enskild firma är ett personnummer och visas bara i
+  `visa_bolagsuppgifter` och i förslaget, aldrig i ett felmeddelande.
 
 ## Utanför
 
-- Inloggningen mot Fortnox (`fortnox/adapter`).
-- Bolag utan Fortnox.
+- Att hämta uppgifter från Fortnox (`fortnox/bolagsuppgifter`).
 - Tidigare års bokföring (`fortnox/sie-avstamning`).
 - Kalendern (`mcp/kalender`) och profilens lagring (`minne/foretagsprofil`).

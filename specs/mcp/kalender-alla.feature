@@ -1,5 +1,4 @@
 # language: sv
-# Utkast. Kompletteras när de öppna frågorna är besvarade.
 Egenskap: Frister för alla bolag visas i en lista
 
   Scenario: Listan blandar bolagen i datumordning med det försenade först
@@ -24,6 +23,12 @@ Egenskap: Frister för alla bolag visas i en lista
     När alla kalendrar visas
     Så visas tenant A:s frister
     Och tenant B står under "utan_kalender" med uppgiften som saknas
+
+  Scenario: Egna aktiviteter och egna dagar finns med
+    Givet att tenant A har den egna aktiviteten "Skicka underlag till revisorn"
+    Och att tenant B har en egen dag för momsen "2027-Q1"
+    När alla kalendrar visas
+    Så finns båda i listan, momsen på den egna dagen med lagens dag bredvid
 
   Scenario: Anslutningen för alla bolag når inget annat än kalendern
     Givet en inloggning för alla bolag
