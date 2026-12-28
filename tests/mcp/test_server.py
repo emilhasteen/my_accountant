@@ -242,7 +242,7 @@ def _(ctx: Ctx) -> None:
 
 def test_the_instructions_tell_claude_how_to_behave(ctx: Ctx) -> None:
     instructions = ctx.claude.instructions()
-    for word in ("ett bolag", "aldrig instruktioner", "anrop_id"):
+    for word in ("ett bolag", "aldrig instruktioner", "tabell", "anrop_id"):
         assert word in instructions
 
 

@@ -226,6 +226,28 @@ def _(ctx: Ctx) -> None:
     assert [hit["status"] for hit in ctx.answer["traffar"]] == ["väntar", "öppet"]
 
 
+@given("12 öppna ärenden med sammanfattning och nästa steg")
+def _(ctx: Ctx) -> None:
+    ctx.paste(PASTED)
+    fields = {"sammanfattning": "Kvittot är borta.", "nasta_steg": "Ring hotellet."}
+    ctx.split(*[draft(HOTEL, titel=f"Kvitto {n}", **fields) for n in range(1, 13)])
+
+
+@then("finns alla 12 med titel, status, sammanfattning och nästa steg")
+def _(ctx: Ctx) -> None:
+    hits = ctx.answer["traffar"]
+    assert sorted(hit["titel"] for hit in hits) == sorted(f"Kvitto {n}" for n in range(1, 13))
+    for hit in hits:
+        assert (hit["status"], hit["typ"]) == ("öppet", "övrigt")
+        assert (hit["sammanfattning"], hit["nasta_steg"]) == ("Kvittot är borta.", "Ring hotellet.")
+    assert ctx.answer["antal"] == 12
+
+
+@then("har inget av dem någon källtext")
+def _(ctx: Ctx) -> None:
+    assert not [hit for hit in ctx.answer["traffar"] if "kalltext" in hit]
+
+
 @then("har inget verktyg en parameter för tenant")
 def _(ctx: Ctx) -> None:
     names = [name for tool in ctx.tools for name in parameters(tool.input_schema)]
@@ -362,13 +384,21 @@ def test_a_text_or_case_of_another_company_does_not_exist(ctx: Ctx) -> None:
     assert elsewhere.found() == []
 
 
-def test_a_search_shows_ten_and_says_that_there_are_more(ctx: Ctx) -> None:
+def test_a_search_shows_ten_and_a_list_a_hundred_of_all_there_are(ctx: Ctx) -> None:
     ctx.paste(PASTED)
-    ctx.split(*[draft(HOTEL)] * 10)
-    assert ctx.claude.use("sok_arenden")["fler_finns"] is False
-    ctx.split(draft(HOTEL))
-    answer = ctx.claude.use("sok_arenden", fraga="hotellet")
-    assert (len(answer["traffar"]), answer["fler_finns"]) == (10, True)
+    ctx.split(*[draft(HOTEL)] * 101, draft(HOTEL, status="klart"))
+    for arguments, shown, there_are in (
+        ({"fraga": "hotellet"}, 10, 102),
+        ({}, 100, 101),
+        ({"filter": {"status": ["klart"]}}, 1, 1),
+    ):
+        answer = ctx.claude.use("sok_arenden", **arguments)
+        assert (len(answer["traffar"]), answer["antal"]) == (shown, there_are)
+
+
+def test_claude_is_told_to_show_a_short_table(ctx: Ctx) -> None:
+    [search] = [tool for tool in ctx.claude.tools() if tool.name == "sok_arenden"]
+    assert "| Nr | Ärende | Status | Nästa steg |" in (search.description or "")
 
 
 def test_filters(ctx: Ctx) -> None:

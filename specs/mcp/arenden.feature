@@ -21,6 +21,12 @@ Egenskap: Emil lägger in, hittar och arbetar vidare med ärenden via Claude
     När verktyget för sökning anropas utan fråga
     Så visas det öppna och det väntande ärendet
 
+  Scenario: En lista går att visa som en ren tabell
+    Givet 12 öppna ärenden med sammanfattning och nästa steg
+    När verktyget för sökning anropas utan fråga
+    Så finns alla 12 med titel, status, sammanfattning och nästa steg
+    Och har inget av dem någon källtext
+
   Scenario: Ärendeverktygen tar inget tenant-id
     Givet listan över MCP-verktyg
     När parametrarna granskas

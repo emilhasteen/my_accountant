@@ -50,6 +50,7 @@ from my_accountant.memory.cases import (
 )
 
 MAX_HITS = 10
+MAX_LISTED = 100
 
 # --- Values, as Claude reads and writes them ---
 
@@ -410,24 +411,20 @@ def split_text(
 
 @router.get("")
 def search_cases(query: Annotated[SearchQuery, Query()], conn: Transaction) -> dict[str, Any]:
+    searching = bool(query.question.strip())
     status = tuple(query.status)
-    if not status and not query.question.strip():
+    if not status and not searching:
         status = (CaseStatus.OPEN, CaseStatus.WAITING)
     filters = CaseFilters(
         status, query.kind, query.financial_year, query.counterparty, query.account, query.tag
     )
-    hits = CaseBank(conn).search(query.question, filters, MAX_HITS + 1)
+    hits = CaseBank(conn).search(query.question, filters)
     return {
         "traffar": [
-            {
-                "nummer": hit.case.number,
-                "titel": hit.case.title,
-                "status": _shown(hit.case.status),
-                "kalltext": hit.case.excerpt,
-            }
-            for hit in hits[:MAX_HITS]
+            _row(hit.case) | ({"kalltext": hit.case.excerpt} if searching else {})
+            for hit in hits[: MAX_HITS if searching else MAX_LISTED]
         ],
-        "fler_finns": len(hits) > MAX_HITS,
+        "antal": len(hits),
     }
 
 
@@ -466,6 +463,12 @@ def _existing(bank: CaseBank, number: int) -> Case:
     if case is None:
         raise LookupError(f"ärende {number} finns inte")
     return case
+
+
+def _row(case: Case) -> dict[str, Any]:
+    """What a list of cases needs to say about one."""
+    names = ("title", "status", "kind", "summary", "next_step")
+    return {"nummer": case.number} | {_NAMES[name]: _shown(getattr(case, name)) for name in names}
 
 
 def _case(case: Case) -> dict[str, Any]:
@@ -545,18 +548,26 @@ async def split_text_tool(
 async def search_cases_tool(
     ctx: Context, fraga: str = "", filter: Filters | None = None
 ) -> dict[str, Any]:
-    """Hitta ärenden i ärendebanken, de bästa träffarna först och högst tio.
+    """Lista ärenden, eller sök efter dem med en fråga.
 
-    Utan fråga listas öppna och väntande ärenden, senast ändrade först. Med fråga
-    kommer även de som är klara med. Passar flera träffar: visa dem och fråga vilken
-    användaren menar.
+    Utan fråga listas öppna och väntande ärenden, senast ändrade först. Med fråga kommer
+    de tio bästa träffarna, även de som är klara. antal är alla som passar.
+
+    Visa svaret som en tabell och inget mer, med högst tio ord i varje cell:
+    | Nr | Ärende | Status | Nästa steg |
+    Korta själv ner långa titlar och steg, men behåll belopp och konton som de står.
+    Gäller frågan ett enda ärende och flera passar: fråga vilket användaren menar.
     """
     params = {"fraga": fraga} | (filter.sent() if filter else {})
     return await call_api(ctx, "GET", "/arenden", params=params)
 
 
 async def show_case_tool(ctx: Context, nummer: Number) -> dict[str, Any]:
-    """Visa allt om ett ärende, med källtext och historik."""
+    """Hämta allt om ett ärende, med källtext och historik.
+
+    Visa det kort: status, läget i högst två meningar och nästa steg. Ta med källtext,
+    historik och övriga uppgifter bara när användaren ber om dem.
+    """
     return await call_api(ctx, "GET", f"/arenden/{nummer}")
 
 
