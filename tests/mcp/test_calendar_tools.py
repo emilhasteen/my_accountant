@@ -688,6 +688,21 @@ def test_the_answer_says_which_years_are_not_in_fortnox(a: Company) -> None:
     assert a.show(fran=START, till="2027-12-31")["beraknade_rakenskapsar"] == []
 
 
+def test_a_year_that_has_ended_is_also_named(a: Company) -> None:
+    answer = a.show(fran="2028-06-01", till="2028-06-30")
+    assert [key(row) for row in answer["rader"]] == [("årsstämma", "2027")]
+    assert answer["beraknade_rakenskapsar"] == ["2027-01-01–2027-12-31"]
+
+
+def test_what_is_left_is_shown_after_a_company_has_ceased(a: Company) -> None:
+    ceased = FinancialYear(
+        date(2027, 1, 1), date(2027, 6, 30), CompanyForm.AB, YearDeviation.CEASED
+    )
+    a.fetch_years(ceased)
+    a.today("2027-07-01")
+    assert ("moms", "2027-Q2") in {key(row) for row in a.rows()}
+
+
 def test_the_years_of_fortnox_decide(a: Company) -> None:
     started = FinancialYear(
         date(2026, 9, 14), date(2027, 12, 31), CompanyForm.AB, YearDeviation.STARTED
@@ -831,9 +846,31 @@ def test_an_ended_activity_keeps_its_past_and_can_begin_again(a: Company) -> Non
     a.mark(a.row(CUSTOM, "2027-01"))
     assert a.end(CUSTOM, "2027-03-01")["kommande"] == []
     assert a.days(CUSTOM) == ["2027-01-31", "2027-02-28"]
+    with pytest.raises(ToolFailed) as caught:
+        a.edit(CUSTOM, "2027-04-01", namn="Mejla revisorn")
+    assert codes(caught.value) == ["INVALID_DATE"]
+    assert a.days(CUSTOM) == ["2027-01-31", "2027-02-28"]
     a.edit(CUSTOM, "2027-09-01", intervall="kvartal", nasta_datum="2027-09-15")
     assert a.days(CUSTOM) == ["2027-01-31", "2027-02-28", "2027-09-15", "2027-12-15"]
     assert a.row(CUSTOM, "2027-01")["status"] == "klar"
+
+
+def test_a_new_name_leaves_a_planned_change(a: Company) -> None:
+    a.add()
+    a.edit(CUSTOM, "2027-06-01", intervall="kvartal", nasta_datum="2027-06-30")
+    before = a.days(CUSTOM)
+    assert before[-2:] == ["2027-09-30", "2027-12-30"]
+    a.edit(CUSTOM, "2027-01-01", namn="Mejla revisorn")
+    assert a.days("Mejla revisorn") == before
+
+
+def test_a_new_name_does_not_fill_a_pause(a: Company) -> None:
+    a.add()
+    a.end(CUSTOM, "2027-03-01")
+    a.edit(CUSTOM, "2027-09-01", nasta_datum="2027-11-30")
+    a.edit(CUSTOM, "2027-05-01", namn="Mejla revisorn")
+    assert a.days(CUSTOM) == ["2027-01-31", "2027-02-28"]
+    assert a.days("Mejla revisorn") == ["2027-11-30", "2027-12-30"]
 
 
 def test_what_follows_the_law_cannot_be_changed(a: Company) -> None:
