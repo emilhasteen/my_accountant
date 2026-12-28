@@ -228,7 +228,7 @@ class _Statutory:
             return
         first, last = self._days(quarter * 3, quarter * 3 + 2)
         if VatPeriod.QUARTER in self._vat_periods(first, last):
-            self._require_small(last)
+            self._require_small(VatPeriod.QUARTER, first, last)
             name = f"{quarter // 4}-Q{quarter % 4 + 1}"
             yield from self._due(ActivityKind.VAT, name, due, rule)
 
@@ -244,7 +244,7 @@ class _Statutory:
         if not self._concerns(due_abroad, due_domestic):
             return
         if VatPeriod.YEAR in self._vat_periods(year.start, year.end):
-            self._require_small(year.end)
+            self._require_small(VatPeriod.YEAR, year.start, year.end)
             if self._trades_abroad(year):
                 yield from self._due(ActivityKind.VAT, _year_name(year), due_abroad, abroad)
             else:
@@ -316,12 +316,14 @@ class _Statutory:
     def _is_large(self, day: date) -> bool:
         return True in _during(self._profile.large_taxpayer, "large_taxpayer", day, day)
 
-    def _require_small(self, day: date) -> None:
-        if self._is_large(day):
-            raise CalendarError(
-                "vat_periods",
-                f"ett bolag över 40 mnkr redovisar moms varje månad, men har en annan period {day}",
-            )
+    def _require_small(self, period: VatPeriod, first: date, last: date) -> None:
+        """There is no deadline for a large taxpayer that does not report VAT every month."""
+        for value, _, day in _spans(self._profile.vat_periods, first, last):
+            if value == period and self._is_large(day):
+                raise CalendarError(
+                    "vat_periods",
+                    f"ett bolag över 40 mnkr redovisar moms varje månad, men har {period} {day}",
+                )
 
 
 def _during[T](facts: Sequence[Dated[T]], name: str, first: date, last: date) -> set[T]:
