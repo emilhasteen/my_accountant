@@ -1,39 +1,38 @@
 # language: sv
-Egenskap: Ett nytt bolag får sina uppgifter bekräftade
+Egenskap: Ett bolags uppgifter läggs in och ändras via Claude
 
-  Scenario: Uppgifter från Fortnox visas med källa
-    Givet ett bolag vars räkenskapsår finns i Fortnox
-    När onboardingen startas
-    Så visas räkenskapsåret med källan "Fortnox"
-
-  Scenario: En uppgift som saknas blir en fråga
-    Givet ett bolag vars momsperiod inte går att hämta från Fortnox
-    När onboardingen startas
-    Så frågar Claude om momsperioden är månad, kvartal eller år
+  Scenario: Ett nytt bolag får en fråga för varje obligatorisk uppgift
+    Givet ett bolag utan företagsprofil
+    När bolagets uppgifter visas
+    Så finns en fråga för varje obligatorisk uppgift i mallen
     Och inget värde är förvalt
 
-  Scenario: Inget sparas innan Emil har bekräftat
-    Givet en påbörjad onboarding
-    När uppgifterna inte har bekräftats
+  Scenario: Onboardingen fungerar utan Fortnox
+    Givet ett bolag som inte är kopplat till Fortnox
+    När alla obligatoriska uppgifter föreslås och godkänns
+    Så har företagsprofilen en första version med dem
+
+  Scenario: Inget gäller innan Emil har godkänt
+    Givet ett förslag på bolagets uppgifter
+    När det inte har godkänts
     Så är företagsprofilen oförändrad
 
-  Scenario: Bekräftade uppgifter sparas som en ny version
-    Givet en påbörjad onboarding där alla obligatoriska uppgifter har ett värde
-    När Emil bekräftar uppgifterna
-    Så har företagsprofilen en ny version med dem
+  Scenario: Ett förslag utan en obligatorisk uppgift godkänns inte
+    Givet ett bolag utan företagsprofil
+    När alla obligatoriska uppgifter utom momsperioden föreslås och godkänns
+    Så underkänns det med momsperioden som saknad uppgift
 
-  Scenario: Ett bolag utan Fortnox kan inte läggas till
-    Givet ett bolag som inte är kopplat till Fortnox
-    När onboardingen startas
-    Så underkänns den med felet "FORTNOX_NOT_CONNECTED"
-    Och inget sparas
-
-  Scenario: Onboardingen kan köras igen när momsperioden ändras
+  Scenario: En uppgift kan ändras senare från ett datum
     Givet ett bolag med kvartalsmoms i företagsprofilen
-    När månadsmoms från "2027-07-01" bekräftas i en ny onboarding
+    När månadsmoms från "2027-07-01" föreslås och godkänns
     Så gäller kvartalsmoms till och med "2027-06-30" och månadsmoms därefter
 
-  Scenario: Onboardingen skriver inget till Fortnox
-    Givet ett bolag som är kopplat till Fortnox
-    När onboardingen genomförs och bekräftas
-    Så har inget skrivande anrop gjorts mot Fortnox
+  Scenario: En läsare kan inte ändra
+    Givet en läsare i bolaget
+    När läsaren föreslår en ändring
+    Så nekas det med felet "READ_ONLY"
+
+  Scenario: Uppgifterna syns bara för sitt bolag
+    Givet att tenant A har en företagsprofil
+    När tenant B visar sina uppgifter
+    Så finns inget av tenant A:s värden i svaret
