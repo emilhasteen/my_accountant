@@ -47,8 +47,12 @@ bolagets ärendebank. Senare frågar Emil "vad var det där med hotellet?", får
   `QUOTE_AMBIGUOUS`.
 - Claude söker bland befintliga ärenden före uppdelningen. Gäller ett stycke ett ärende
   som redan finns läggs det till som en anteckning i stället för ett nytt ärende.
-- `sok_arenden(fråga, filter)`: högst 10 träffar med nummer, titel, status och
-  källstycke. Utan fråga listas öppna och väntande ärenden, senast ändrade först.
+- `sok_arenden(fråga, filter)`: med en fråga högst 10 träffar, med nummer, titel, status,
+  typ, sammanfattning, nästa steg och källstycke. Utan fråga listas öppna och väntande
+  ärenden, senast ändrade först, högst 100 och utan källstycke. `antal` är alla som passar.
+- Claude visar listan som en tabell med kolumnerna Nr, Ärende, Status och Nästa steg. Varje
+  cell är kort, och Claude kortar själv det som är långt. Ett enskilt ärende visas kort med
+  läget och nästa steg; källtext och historik när Emil ber om det.
 - `visa_arende(nummer)`: allt om ärendet, med källtext och historik.
 - `uppdatera_arende(nummer, ...)`: anteckning, status, nästa steg, metadata eller
   koppling till en verifikation.
