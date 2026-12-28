@@ -38,16 +38,16 @@ Egenskap: Kalendern visas per bolag
     När rad 2 i den visade listan markeras som klar
     Så är momsen för "2027-Q1" klar och den nya aktiviteten oförändrad
 
-  Scenario: Ett nummer som inte finns ändrar ingenting
+  Scenario: En okänd rad ändrar ingenting
     Givet en visad lista för tenant A med fem rader
-    När raderna 1 och 9 markeras som klara
-    Så säger svaret att rad 9 inte finns
+    När rad 1 och en okänd kod markeras som klara
+    Så säger svaret vilken kod som inte finns
     Och rad 1 är oförändrad
 
-  Scenario: Ett annat bolags lista går inte att använda
+  Scenario: Ett annat bolags rad går inte att klarmarkera
     Givet en lista som visats för tenant B
     När tenant A klarmarkerar rad 1 i den
-    Så säger svaret att listan inte finns
+    Så säger svaret att koden inte finns
     Och inget ändras hos tenant B
 
   Scenario: En egen aktivitet syns bara för sitt bolag

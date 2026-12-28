@@ -39,3 +39,35 @@ Egenskap: Frister för alla bolag visas i en lista
     Givet en inloggning för tenant A
     När den används på adressen för alla bolag
     Så nekas anropet
+
+  Scenario: Rader från flera bolag klarmarkeras på en gång
+    Givet en visad lista där rad 1 och 3 hör till tenant A och rad 2 till tenant B
+    När raderna 1, 2 och 3 markeras som klara
+    Så är de tre klara i sina egna bolags kalendrar
+    Och svaret anger bolag, aktivitet och period för varje rad
+
+  Scenario: En klarmarkering ångras från listan
+    Givet att rad 2 i den visade listan har klarmarkerats för tenant B
+    När rad 2 markeras som inte klar
+    Så har aktiviteten i tenant B den status den hade före
+
+  Scenario: En läsare kan inte klarmarkera
+    Givet att Emil är ansvarig i tenant A men läsare i tenant B
+    När en rad för tenant A och en för tenant B markeras som klara
+    Så ändras ingen av dem och svaret säger att Emil bara kan läsa i tenant B
+
+  Scenario: En rad i ett bolag utan roll finns inte
+    Givet koden för en aktivitet i tenant C, där Emil inte har någon roll
+    När den markeras som klar
+    Så säger svaret att koden inte finns, utan att nämna tenant C
+
+  Scenario: Bara klarmarkering går att skriva från listan
+    Givet en inloggning för alla bolag
+    När verktygen listas
+    Så finns bara "visa_alla_kalendrar" och "klarmarkera"
+
+  Scenario: Alla bolag och ett bolags bokföring i samma chatt
+    Givet instruktionerna från tenant A:s anslutning och från anslutningen för alla bolag
+    När de läses
+    Så säger de att båda kan vara på samtidigt
+    Och att bokföring och ärenden bara gäller tenant A

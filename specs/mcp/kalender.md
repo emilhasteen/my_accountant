@@ -29,20 +29,21 @@ med lagstyrda aktiviteter och egna som Emil lägger till och ändrar när han vi
 - Oåterkalleligt: inget. Att bocka av en aktivitet lämnar ingen deklaration och
   bokför inget. En avbockning kan ångras.
 - Test: scenarierna, plus att ett bolags avbockningar aldrig syns för ett annat, och att
-  ett nummer ur en lista alltid ger den aktivitet som visades på raden.
+  en kod alltid ger den aktivitet som visades på raden.
 
 ## Gränssnitt
 
 - `visa_kalender(fran?, till?)`: aktivitet, period, sista dag, status och regel.
   Status är `kommande`, `försenad` eller `klar`. Utan datum visas 90 dagar framåt,
-  allt försenat och det som klarmarkerats de senaste 30 dagarna. Raderna numreras från 1,
-  och svaret har ett `lista`-id. Listans nummer sparas, så att de alltid pekar på samma
-  aktivitet och period även om kalendern har ändrats sedan den visades.
-- `klarmarkera(lista, nummer, klar)`: en eller flera rader på en gång, så att "1,2,3 klar"
-  räcker. `klar = false` ångrar lika enkelt: "2 inte klar". Sparar vem och när, även för
-  det som ångras. Svaret räknar upp aktivitet och period för varje ändrad rad, och för sig
-  de rader som redan hade den statusen. Finns något nummer inte i listan ändras inget.
-  "Ångra" gäller bara raderna som det förra anropet ändrade.
+  allt försenat och det som klarmarkerats de senaste 30 dagarna. Varje rad har ett
+  nummer från 1, som användaren ser, och en `kod`: sex tecken som räknas fram ur bolag,
+  aktivitet och period. Koden är densamma även om kalendern ändras, och inget sparas när
+  listan visas.
+- `klarmarkera(rader, klar)`: en eller flera koder på en gång. Användaren skriver "1,2,3
+  klar", och Claude skickar koderna från listan som visades senast. `klar = false` ångrar:
+  "ångra 2". Sparar vem och när, även för det som ångras. Svaret räknar upp aktivitet
+  och period för varje ändrad rad, och för sig de som redan hade den statusen. Är någon
+  kod okänd ändras inget. "Ångra" utan nummer gäller raderna som ändrades senast.
 - `lagg_till_aktivitet(namn, forsta_datum, intervall, sista_datum?)`: en egen
   återkommande aktivitet för bolaget. Intervallet är månad, kvartal eller år.
 - `andra_aktivitet(aktivitet, fran, namn?, intervall?, nasta_datum?)`: ändrar en egen
@@ -63,9 +64,9 @@ med lagstyrda aktiviteter och egna som Emil lägger till och ändrar när han vi
 - Räkenskapsåren kommer ur kopian av Fortnox. Finns de inte där räknas de ur
   räkenskapsårets sista månad i företagsprofilen, och svaret säger det.
 - Skrivande verktyg har `anrop_id`. Inget verktyg tar tenant-id; sessionen bestämmer bolaget.
-- Datumen räknas fram vid varje anrop. Bara avbockningar, egna dagar, ärendekopplingar,
-  egna aktiviteter och listornas nummer lagras, med vem och när, bakom RLS. Tabellerna
-  skapas med `tenant_table` ur `data/schema`.
+- Datumen räknas fram vid varje anrop. Bara avbockningar, egna dagar, ärendekopplingar
+  och egna aktiviteter lagras, med vem och när, bakom RLS. Tabellerna skapas med
+  `tenant_table` ur `data/schema`.
 - Andra delar av appen, som blanketter och bokslut, pekar på ett tillfälle med dess
   aktivitet och period (`kind` och `period` i `karna/kalender`). De ändras aldrig.
 
