@@ -12,6 +12,7 @@ import hashlib
 import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, fields, replace
 from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
@@ -121,6 +122,9 @@ class _Stretch:
     first_due: date
     """Every day is counted from it, so that the 31st is not lost in a short month."""
     last_due: date | None
+
+    def applies_on(self, day: date) -> bool:
+        return self.valid_from <= day and (self.last_due is None or day <= self.last_due)
 
     def until(self, day: date) -> _Stretch:
         """The same, with nothing from the day on."""
@@ -311,8 +315,8 @@ class CompanyCalendar:
             for row in self.rows()
             if first <= row.day <= last or (start is None and self._is_current(row))
         ]
-        begins = max(self._first, start or self._first)
-        years = [y for y in self._years[1] if y.end >= begins and y.start <= last]
+        ends = [_period_end(row.period) for row in rows if row.rule_id]
+        years = [y for y in self._years[1] if any(y.start <= end <= y.end for end in ends)]
         return View(self.today, self._first, tuple(rows), tuple(years))
 
     def _is_current(self, row: Row) -> bool:
@@ -420,24 +424,20 @@ class CompanyCalendar:
         if name is not None:
             self._require_free(name, kind)
         stretches = self._custom[kind]
-        old = next((s for s in reversed(stretches) if s.valid_from <= start), stretches[0])
-        # A stretch before a planned change ends there, but the activity does not.
-        last_due = stretches[-1].last_due
-        ended = last_due is not None and last_due < start
-        new = replace(old, valid_from=start, name=(name or old.name).strip(), last_due=last_due)
+        now = next((s for s in stretches if s.applies_on(start)), None)
+        later = [s for s in stretches if s.valid_from > start]
+        ended = now is None and not later
+        old = now or (later[0] if later else stretches[-1])
+        new_name = (name or old.name).strip()
         if next_due is not None:
             self._check_next(kind, start, next_due)
-            new = replace(
-                new,
-                interval=interval or old.interval,
-                first_due=next_due,
-                last_due=None if ended else last_due,
-            )
-            if new.last_due and new.last_due < next_due:
+            last_due = None if ended else stretches[-1].last_due
+            if last_due and last_due < next_due:
                 raise _refuse(
                     CalendarProblem.INVALID_DATE,
-                    f"nasta_datum är {next_due}, men aktiviteten slutar {new.last_due}",
+                    f"nasta_datum är {next_due}, men aktiviteten slutar {last_due}",
                 )
+            changed = [_Stretch(start, new_name, interval or old.interval, next_due, last_due)]
         elif ended:
             raise _refuse(
                 CalendarProblem.INVALID_DATE,
@@ -445,8 +445,13 @@ class CompanyCalendar:
             )
         elif interval not in (None, old.interval):
             raise _refuse(CalendarProblem.INVALID_DATE, "ange nasta_datum när intervallet ändras")
-        self._begin(kind, new, by)
-        return new.name, self._coming(kind)
+        else:
+            # Only the name: what is planned for later stays, by its new name.
+            first = [replace(now, valid_from=start)] if now else []
+            changed = [replace(s, name=new_name) for s in first + later]
+        for stretch in changed:
+            self._begin(kind, stretch, by)
+        return new_name, self._coming(kind)
 
     def _check_next(self, kind: str, start: date, next_due: date) -> None:
         if next_due < max(start, self._first):
@@ -631,15 +636,16 @@ class CompanyCalendar:
             raise _incomplete({fact: str(err).removeprefix(f"{err.field}: ")}) from None
 
     def _rules(self) -> RulePackage:
-        """Those of the year that runs, or of the first year after it that there are any for."""
-        problem: RuleError | None = None
-        for year in self._years[0]:
+        """Those of the year that runs, or of the first year after it that there are any for.
+
+        A business that has ceased has only its last year.
+        """
+        years = self._years[0]
+        for year in years:
             if year.end >= self.today:
-                try:
+                with suppress(RuleError):
                     return package_for(year)
-                except RuleError as err:
-                    problem = problem or err
-        raise problem or LookupError(f"bolaget har inget räkenskapsår efter {self.today}")
+        return package_for(years[-1])
 
     # --- What people have added ---
 
@@ -957,7 +963,8 @@ async def edit_activity_tool(
     """Ändra en egen aktivitet från ett datum. Det som var tidigare ligger kvar.
 
     Ett nytt intervall behöver nasta_datum. En avslutad aktivitet börjar igen med
-    nasta_datum. Visa dagarna i kommande för användaren.
+    nasta_datum. Med nasta_datum ersätts ändringar som var planerade till senare. Visa
+    dagarna i kommande för användaren.
     """
     body = EditActivityBody(
         aktivitet=aktivitet, fran=fran, namn=namn, intervall=intervall, nasta_datum=nasta_datum
