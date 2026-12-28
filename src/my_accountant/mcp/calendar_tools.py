@@ -443,8 +443,8 @@ class CompanyCalendar:
                 CalendarProblem.INVALID_DATE,
                 f"aktiviteten är avslutad {start}: ange nasta_datum för att börja igen",
             )
-        elif interval not in (None, old.interval):
-            raise _refuse(CalendarProblem.INVALID_DATE, "ange nasta_datum när intervallet ändras")
+        elif interval is not None:
+            raise _refuse(CalendarProblem.INVALID_DATE, "ange nasta_datum för det nya intervallet")
         else:
             # Only the name: what is planned for later stays, by its new name.
             first = [replace(now, valid_from=start)] if now else []
