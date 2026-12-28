@@ -11,8 +11,9 @@ Interface under test, in ``ledger.calendar``:
 * ``activities(profile, custom, rules, start, end)`` has the activities whose ``due_date``
   is from ``start`` to ``end``, both included.
 * ``CalendarError`` (a ``ValueError``) has ``code`` and ``field``. A fact is needed for every
-  day of the periods in question that lies in a financial year. Before the first financial
-  year there are no obligations, and the years must reach ``end`` unless the business ceased.
+  day of the periods in question that lies in a financial year. The years must
+  reach ``end`` unless the business ceased, and go back to every year with a deadline from
+  ``start`` unless the first one is ``STARTED``.
 """
 
 from __future__ import annotations
@@ -290,12 +291,11 @@ def test_every_month_of_a_large_company() -> None:
 
 
 @pytest.mark.parametrize(
-    ("month", "first", "period", "vat", "vat_with_eu_trade", "income_tax", "meeting", "report"),
+    ("month", "period", "vat", "vat_with_eu_trade", "income_tax", "meeting", "report"),
     [
-        (12, 2026, "2026", "2027-08-17", "2027-02-26", "2027-08-02", "2027-06-30", "2027-08-02"),
+        (12, "2026", "2027-08-17", "2027-02-26", "2027-08-02", "2027-06-30", "2027-08-02"),
         (
             4,
-            2027,
             "2026-05/2027-04",
             "2027-12-13",
             "2027-06-28",
@@ -305,7 +305,6 @@ def test_every_month_of_a_large_company() -> None:
         ),
         (
             6,
-            2026,
             "2025-07/2026-06",
             "2027-01-18",
             "2026-08-26",
@@ -315,7 +314,6 @@ def test_every_month_of_a_large_company() -> None:
         ),
         (
             8,
-            2026,
             "2025-09/2026-08",
             "2027-04-12",
             "2026-10-26",
@@ -326,7 +324,6 @@ def test_every_month_of_a_large_company() -> None:
         # Not one of the four dates: the next one applies, SFL 3 kap. 5 §.
         (
             9,
-            2026,
             "2025-10/2026-09",
             "2027-08-17",
             "2026-11-26",
@@ -336,7 +333,6 @@ def test_every_month_of_a_large_company() -> None:
         ),
         (
             2,
-            2027,
             "2026-03/2027-02",
             "2027-12-13",
             "2027-04-26",
@@ -348,7 +344,6 @@ def test_every_month_of_a_large_company() -> None:
 )
 def test_the_year_of_a_limited_company(
     month: int,
-    first: int,
     period: str,
     vat: str,
     vat_with_eu_trade: str,
@@ -356,7 +351,7 @@ def test_the_year_of_a_limited_company(
     meeting: str,
     report: str,
 ) -> None:
-    years = years_ending(month, first=first)
+    years = years_ending(month)
     found = calendar(company(vat=VatPeriod.YEAR, years=years))
     assert days(found, ActivityKind.VAT)[period] == vat
     assert days(found, ActivityKind.INCOME_TAX_RETURN)[period] == income_tax
@@ -406,21 +401,30 @@ def test_every_activity_names_its_rule() -> None:
 
 
 @pytest.mark.parametrize(
-    ("start", "end", "deviation", "first"),
+    ("start", "end", "first"),
     [
-        ("2026-01-01", "2026-12-31", None, "2026-02"),
-        ("2026-07-01", "2027-06-30", None, "2026-08"),
-        ("2026-10-01", "2027-09-30", None, "2027-02"),  # counted as January to December 2027
-        ("2026-07-01", "2027-12-31", YearDeviation.STARTED, "2026-08"),
+        ("2026-01-01", "2026-12-31", "2026-02"),
+        ("2026-07-01", "2027-06-30", "2026-08"),
+        ("2026-10-01", "2027-09-30", "2027-02"),  # counted as January to December 2027
+        ("2026-07-01", "2027-12-31", "2026-08"),
     ],
 )
 def test_the_first_payment_is_in_the_second_month_of_the_tax_year(
-    start: str, end: str, deviation: YearDeviation | None, first: str
+    start: str, end: str, first: str
 ) -> None:
-    year = FinancialYear(date.fromisoformat(start), date.fromisoformat(end), AB, deviation)
+    founded, closed = date.fromisoformat(start), date.fromisoformat(end)
+    year = FinancialYear(founded, closed, AB, YearDeviation.STARTED)
     following = years_ending(year.end.month, first=year.end.year + 1)
     profile = company(years=[year, *following], preliminary_tax=True)
     assert min(days(calendar(profile), ActivityKind.PRELIMINARY_TAX)) == first
+
+
+def test_preliminary_tax_is_paid_every_month_when_the_year_changes() -> None:
+    longer = FinancialYear(date(2026, 1, 1), date(2027, 3, 31), AB, YearDeviation.CHANGED)
+    years = [*years_ending(12)[:1], longer, *years_ending(3, first=2028)]
+    found = calendar(company(years=years, preliminary_tax=True))
+    months = sorted(days(found, ActivityKind.PRELIMINARY_TAX))
+    assert months == [f"{year}-{month:02}" for year in (2026, 2027, 2028) for month in range(1, 13)]
 
 
 def test_the_last_payment_is_in_the_month_after_the_tax_year() -> None:
@@ -457,6 +461,15 @@ def test_a_company_registered_for_vat_within_a_quarter_reports_that_quarter() ->
 def test_a_company_that_leaves_vat_within_a_quarter_reports_that_quarter() -> None:
     found = calendar(switching(VatPeriod.QUARTER, VatPeriod.NONE, date(2027, 8, 10)))
     assert max(days(found, ActivityKind.VAT)) == "2027-Q3"
+
+
+def test_eu_trade_counts_only_while_vat_is_reported_for_the_year() -> None:
+    by_month = switching(VatPeriod.YEAR, VatPeriod.MONTH, date(2027, 7, 1))
+    for day, rule_id in ((date(2027, 9, 1), "R-FRIST-05"), (date(2027, 6, 30), "R-FRIST-06")):
+        abroad = (*always(False), Dated(day, True))
+        found = calendar(replace(by_month, eu_trade=abroad))
+        [year] = [a for a in found if (a.kind, a.period) == (ActivityKind.VAT, "2027")]
+        assert year.rule_id == rule_id
 
 
 def test_the_size_can_change_with_the_year() -> None:
@@ -513,6 +526,17 @@ def test_the_financial_years_must_reach_the_last_day() -> None:
     assert calendar(profile, date(2026, 1, 1), date(2026, 12, 31))
     with pytest.raises(CalendarError):
         calendar(replace(profile, financial_years=()))
+
+
+def test_an_earlier_year_with_deadlines_must_not_be_missing() -> None:
+    profile = company(years=years_ending(12, first=2027))
+    with pytest.raises(CalendarError) as caught:
+        calendar(profile, *YEAR_2027)
+    assert caught.value.field == "financial_years"
+    # The last deadline for 2026 is the yearly VAT, 17 August 2027.
+    with pytest.raises(CalendarError):
+        calendar(profile, date(2027, 8, 17), date(2027, 12, 31))
+    assert calendar(profile, date(2027, 8, 18), date(2028, 12, 31))
 
 
 def test_a_business_that_ceased_still_has_its_last_deadlines() -> None:
@@ -620,6 +644,26 @@ def test_adjacent_intervals_add_up_to_the_whole(
         for activity in activities(profile, OWN, RULES, first, following - DAY)
     ]
     assert parts == whole
+
+
+@for_all(st.integers(1, 12))
+def test_every_period_has_its_activities(month: int) -> None:
+    years = years_ending(month)
+    profile = company(years=years, vat=VatPeriod.MONTH, employer=True)
+    found = calendar(profile, date(2026, 1, 1), date(2028, 12, 31))
+    months = {f"{year}-{m:02}" for year in (2026, 2027) for m in range(1, 13)}
+    for kind in (ActivityKind.VAT, ActivityKind.EMPLOYER_RETURN):
+        assert months <= days(found, kind).keys()
+    names = {
+        f"{end}" if month == 12 else f"{end - 1}-{month + 1:02}/{end}-{month:02}"
+        for end in (2026, 2027)
+    }
+    yearly = [ActivityKind.INCOME_TAX_RETURN, ActivityKind.ANNUAL_MEETING]
+    for kind in (*yearly, ActivityKind.ANNUAL_REPORT):
+        assert names <= days(found, kind).keys()
+    quarterly = calendar(replace(profile, vat_periods=always(VatPeriod.QUARTER)))
+    quarters = {f"{year}-Q{n}" for year in (2026, 2027) for n in range(1, 5)}
+    assert quarters <= days(quarterly, ActivityKind.VAT).keys()
 
 
 @for_all(st.integers(1, 12))
