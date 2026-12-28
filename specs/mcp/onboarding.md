@@ -1,7 +1,7 @@
 ---
 id: mcp/onboarding
 titel: Lägg in och ändra ett bolags uppgifter via Claude
-status: klar för bygg
+status: byggd
 beroenden: [mcp/lasverktyg, minne/foretagsprofil]
 äger:
   - src/my_accountant/mcp/onboarding_tools.py
