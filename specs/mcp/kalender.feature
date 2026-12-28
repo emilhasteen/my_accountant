@@ -21,6 +21,35 @@ Egenskap: Kalendern visas per bolag
     När markeringen tas bort den "2027-05-10"
     Så har momsen för "2027-Q1" status "kommande"
 
+  Scenario: Flera rader klarmarkeras på en gång
+    Givet en visad lista för tenant A med fem rader
+    När raderna 1, 2 och 3 markeras som klara
+    Så är de tre aktiviteterna klara och rad 4 och 5 oförändrade
+    Och svaret räknar upp de tre med aktivitet och period
+
+  Scenario: En klarmarkering ångras med samma nummer
+    Givet att raderna 1, 2 och 3 i en visad lista är klarmarkerade
+    När rad 2 markeras som inte klar
+    Så har rad 2 den status den hade före, och rad 1 och 3 är klara
+
+  Scenario: Numren gäller listan som visades
+    Givet en visad lista där rad 2 är momsen för "2027-Q1"
+    Och att en ny aktivitet sedan har hamnat före den i kalendern
+    När rad 2 i den visade listan markeras som klar
+    Så är momsen för "2027-Q1" klar och den nya aktiviteten oförändrad
+
+  Scenario: Ett nummer som inte finns ändrar ingenting
+    Givet en visad lista för tenant A med fem rader
+    När raderna 1 och 9 markeras som klara
+    Så säger svaret att rad 9 inte finns
+    Och rad 1 är oförändrad
+
+  Scenario: Ett annat bolags lista går inte att använda
+    Givet en lista som visats för tenant B
+    När tenant A klarmarkerar rad 1 i den
+    Så säger svaret att listan inte finns
+    Och inget ändras hos tenant B
+
   Scenario: En egen aktivitet syns bara för sitt bolag
     Givet att tenant A har lagt till "Skicka underlag till revisorn" varje månad
     När tenant A och tenant B visar sina kalendrar
