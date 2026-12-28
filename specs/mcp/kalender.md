@@ -1,7 +1,7 @@
 ---
 id: mcp/kalender
 titel: Visa, bocka av, ändra och lägga till i bolagets kalender via Claude
-status: klar för bygg
+status: byggd
 beroenden: [mcp/lasverktyg, karna/kalender, minne/foretagsprofil, minne/arenden]
 äger:
   - src/my_accountant/mcp/calendar_tools.py
