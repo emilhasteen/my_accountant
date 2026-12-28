@@ -53,9 +53,14 @@ bolagets ärendebank. Senare frågar Emil "vad var det där med hotellet?", får
 - Claude visar listan som en tabell med kolumnerna Nr, Ärende, Status och Nästa steg. Varje
   cell är kort, och Claude kortar själv det som är långt. Ett enskilt ärende visas kort med
   läget och nästa steg; källtext och historik när Emil ber om det.
-- `visa_arende(nummer)`: allt om ärendet, med källtext och historik.
+- `visa_arende(nummer, version)`: allt om ärendet, med källtext och historik. Varje rad i
+  historiken är en version med nummer, tidpunkt, vem, anteckning, de nya värdena
+  (`andringar`) och de värden som de ersatte (`tidigare`). Med `version` visas ärendet som
+  det såg ut då, med historiken fram till dess. Annars visas den senaste.
 - `uppdatera_arende(nummer, ...)`: anteckning, status, nästa steg, metadata eller
-  koppling till en verifikation.
+  koppling till en verifikation. Ny information läggs till: Claude skriver den som en
+  anteckning och tar med det som fortfarande gäller när en uppgift eller lista ersätts.
+  Det som ersätts finns alltid kvar i sin version, och inget verktyg kan ta bort det.
 - `koppla_arenden(nummer, annat_nummer)`: kopplar ihop två ärenden åt båda hållen.
 - Källtext lämnas i ett eget fält, skilt från det som appen själv säger.
 - Vid flera rimliga träffar visar Claude dem och frågar vilken Emil menar.

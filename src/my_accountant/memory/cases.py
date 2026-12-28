@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, TypedDict, Unpack
@@ -155,6 +155,15 @@ class CaseEvent:
 
 
 @dataclass(frozen=True, slots=True)
+class CaseVersion:
+    """A case as an event left it. The first version is number 1."""
+
+    number: int
+    event: CaseEvent
+    state: Mapping[str, object]
+
+
+@dataclass(frozen=True, slots=True)
 class SplitResult:
     cases: tuple[Case, ...]
     uncovered: tuple[Span, ...]
@@ -184,6 +193,16 @@ def state_after(events: Iterable[CaseEvent]) -> dict[str, object]:
     for event in events:
         state.update(event.changes)
     return state
+
+
+def versions_of(events: Iterable[CaseEvent]) -> tuple[CaseVersion, ...]:
+    """What the case looked like after each event, oldest first."""
+    versions: list[CaseVersion] = []
+    state: dict[str, object] = {}
+    for number, event in enumerate(events, 1):
+        state = {**state, **event.changes}
+        versions.append(CaseVersion(number, event, state))
+    return tuple(versions)
 
 
 class CaseBank:
@@ -265,6 +284,20 @@ class CaseBank:
             for row in query_all(self._conn, query, number=number)
         )
 
+    def versions(self, number: int) -> tuple[CaseVersion, ...]:
+        """Every version of a case, oldest first."""
+        return versions_of(self.history(number))
+
+    def at_version(self, number: int, version: int) -> Case | None:
+        """The case as it was in one of its versions."""
+        case = self.get(number)
+        versions = self.versions(number)
+        if case is None or not 1 <= version <= len(versions):
+            return None
+        then = versions[version - 1]
+        state: dict[str, Any] = dict(then.state)
+        return replace(case, **state, updated_at=then.event.at)
+
     def add_note(self, number: int, note: str, by: str) -> None:
         _require(note, "anteckningen är tom")
         self._change(number, by, {}, note)
@@ -294,7 +327,7 @@ class CaseBank:
 
         Words are compared by their Swedish stem and, unless they hold digits, also
         with room for misspellings. What the case is about weighs more than what its
-        source mentions. A question without any telling word lists every
+        source mentions, or what it used to say. A question without any telling word lists every
         case, the latest change first.
         """
         filters = filters or CaseFilters()
@@ -312,7 +345,11 @@ class CaseBank:
                 CROSS JOIN (VALUES
                     (concat_ws(' ', c.state->>'title', c.state->>'counterparty'), 4),
                     (c.state->>'summary', 2),
-                    (c.search_text, 1)
+                    (c.search_text, 1),
+                    ((SELECT string_agg(concat_ws(' ', e.changes->>'title',
+                            e.changes->>'summary', e.changes->>'counterparty'), ' ')
+                        FROM case_events AS e
+                        WHERE e.tenant_id = c.tenant_id AND e.number = c.number), 1)
                 ) AS part (text, weight)
             ) AS match
             WHERE (match.words = 0 OR match.score > 0)
