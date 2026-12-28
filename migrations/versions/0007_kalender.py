@@ -9,8 +9,8 @@ import sqlalchemy as sa
 
 from my_accountant.db.tables import tenant_table
 
-revision = "0006"
-down_revision = "0005"
+revision = "0007"
+down_revision = "0006"
 
 ADD = "SELECT, INSERT"
 
