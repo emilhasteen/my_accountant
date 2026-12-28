@@ -44,3 +44,4 @@ Ersätter: NNNN (om någon)
 | [0013](0013-blankettregler-gissar-aldrig.md) | Blankettregler räknar aldrig med ett gissat värde | föreslagen |
 | [0014](0014-en-server-i-sverige.md) | En server i Sverige med egen Postgres | accepterad |
 | [0015](0015-appen-ar-aldrig-master.md) | Appen är aldrig master för räkenskaperna, underlag bifogas i Fortnox | accepterad |
+| [0016](0016-lasande-anslutning-for-alla-bolag.md) | En läsande anslutning för alla bolags kalendrar | föreslagen |

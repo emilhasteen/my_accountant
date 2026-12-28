@@ -50,6 +50,6 @@ med lagstyrda aktiviteter och egna som Emil lägger till.
 
 - Att lämna deklarationer eller betala.
 - Att starta agentgrafer när en aktivitet närmar sig (`agenter/fler-grafer`).
-- En samlad vy över flera bolag.
+- En samlad lista för alla bolag (`mcp/kalender-alla`).
 - Prenumerationslänk till en vanlig kalender och påminnelser via e-post.
 - Att samla in bolagets uppgifter (`mcp/onboarding`).
