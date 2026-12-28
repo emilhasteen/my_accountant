@@ -1,0 +1,138 @@
+# Regelparametrar för räkenskapsår som börjar 2026-01-01 eller senare. Källan är
+# regelverk/bokforingslagen.md och regelverk/frister.md. Ändra aldrig en fil som har
+# använts: en rättelse eller ny lag blir en ny fil.
+
+version = "2026.1"
+first_day = 2026-01-01
+
+["R-BFL-01"]
+source = "BFL 5 kap. 2 §, BFNAR 2013:2 p. 3.1–3.3"
+applies_to = "AB och EF, båda bokföringsmetoderna"
+
+["R-BFL-02"]
+source = "BFNAR 2013:2 p. 3.6–3.8"
+applies_to = "AB och EF, båda bokföringsmetoderna"
+parameters."månadsfrist" = { value = 50, unit = "dagar" }
+parameters."kvartalsfrist" = { value = 50, unit = "dagar" }
+parameters."kvartalsfrist_högst_nettoomsättning" = { value = 3000000, unit = "kr" }
+parameters."årsfrist" = { value = 60, unit = "dagar" }
+parameters."årsfrist_högst_nettoomsättning" = { value = 1000000, unit = "kr" }
+parameters."årsfrist_högst_verifikationer" = { value = 50, unit = "verifikationer" }
+parameters."årsfrist_högst_affärshändelser" = { value = 250, unit = "affärshändelser" }
+
+["R-BFL-03"]
+source = "BFL 5 kap. 2 § tredje stycket"
+applies_to = "AB och EF med kontantmetoden"
+parameters."högst_nettoomsättning" = { value = 3000000, unit = "kr" }
+
+["R-BFL-07"]
+source = "BFL 6 kap. 1 och 3 §§"
+applies_to = "AB och EF, båda bokföringsmetoderna"
+parameters."förenklat_årsbokslut_högst_nettoomsättning" = { value = 3000000, unit = "kr" }
+
+["R-BFL-08"]
+source = "BFL 7 kap. 2 §"
+applies_to = "AB och EF, båda bokföringsmetoderna"
+parameters."bevarandetid" = { value = 7, unit = "år" }
+
+["R-FRIST-01"]
+source = "SFL 26 kap. 26 och 27 §§"
+applies_to = "ej större"
+parameters."månader_efter" = { value = 2, unit = "månader" }
+parameters."dag" = { value = 12, unit = "dag i månaden" }
+parameters."dag_januari" = { value = 17, unit = "dag i månaden" }
+parameters."dag_augusti" = { value = 17, unit = "dag i månaden" }
+
+["R-FRIST-02"]
+source = "SFL 26 kap. 30 §"
+applies_to = "större"
+parameters."månader_efter" = { value = 1, unit = "månader" }
+parameters."dag" = { value = 26, unit = "dag i månaden" }
+parameters."dag_december" = { value = 27, unit = "dag i månaden" }
+
+["R-FRIST-03"]
+source = "SFL 26 kap. 26 §"
+applies_to = "ej större"
+parameters."månader_efter" = { value = 2, unit = "månader" }
+parameters."dag" = { value = 12, unit = "dag i månaden" }
+parameters."dag_augusti" = { value = 17, unit = "dag i månaden" }
+
+["R-FRIST-04"]
+source = "SFL 26 kap. 33 a §"
+applies_to = "EF utan EU-handel"
+parameters."senast" = { value = "05-12", unit = "månad-dag" }
+
+["R-FRIST-05"]
+source = "SFL 26 kap. 33 b §"
+applies_to = "AB utan EU-handel"
+parameters."slut_31_december" = { value = "08-17", unit = "månad-dag" }
+parameters."slut_30_april" = { value = "12-12", unit = "månad-dag" }
+parameters."slut_30_juni" = { value = "01-17", unit = "månad-dag" }
+parameters."slut_31_augusti" = { value = "04-12", unit = "månad-dag" }
+
+["R-FRIST-06"]
+source = "SFL 26 kap. 33 §"
+applies_to = "med EU-handel"
+parameters."månader_efter" = { value = 2, unit = "månader" }
+parameters."dag" = { value = 26, unit = "dag i månaden" }
+parameters."dag_december" = { value = 27, unit = "dag i månaden" }
+
+["R-FRIST-07"]
+source = "SFL 26 kap. 26 och 32 §§"
+applies_to = "ej större"
+parameters."månader_efter" = { value = 1, unit = "månader" }
+parameters."dag" = { value = 12, unit = "dag i månaden" }
+parameters."dag_januari" = { value = 17, unit = "dag i månaden" }
+parameters."dag_augusti" = { value = 17, unit = "dag i månaden" }
+
+["R-FRIST-08"]
+source = "SFL 26 kap. 30 §, 62 kap. 3 §"
+applies_to = "större"
+parameters."månader_efter" = { value = 1, unit = "månader" }
+parameters."dag" = { value = 26, unit = "dag i månaden" }
+parameters."dag_december" = { value = 27, unit = "dag i månaden" }
+parameters."betalning_dag" = { value = 12, unit = "dag i månaden" }
+parameters."betalning_dag_januari" = { value = 17, unit = "dag i månaden" }
+
+["R-FRIST-09"]
+source = "SFL 62 kap. 4 §"
+applies_to = "F-skatt eller särskild A-skatt"
+parameters."dag" = { value = 12, unit = "dag i månaden" }
+parameters."dag_januari" = { value = 17, unit = "dag i månaden" }
+parameters."dag_augusti" = { value = 17, unit = "dag i månaden" }
+parameters."dag_augusti_större" = { value = 12, unit = "dag i månaden" }
+parameters."första_månad" = { value = 2, unit = "månad i beskattningsåret" }
+parameters."månader_efter_årets_slut" = { value = 1, unit = "månader" }
+
+["R-FRIST-10"]
+source = "SFL 32 kap. 2 §"
+applies_to = "AB"
+parameters."slut_31_december" = { value = "08-01", unit = "månad-dag" }
+parameters."slut_30_april" = { value = "12-01", unit = "månad-dag" }
+parameters."slut_30_juni" = { value = "01-15", unit = "månad-dag" }
+parameters."slut_31_augusti" = { value = "04-01", unit = "månad-dag" }
+
+["R-FRIST-11"]
+source = "SFL 32 kap. 1 §"
+applies_to = "EF"
+parameters."senast" = { value = "05-02", unit = "månad-dag" }
+
+["R-FRIST-12"]
+source = "ABL 7 kap. 10 §"
+applies_to = "AB"
+parameters."månader_efter" = { value = 6, unit = "månader" }
+
+["R-FRIST-13"]
+source = "ÅRL 8 kap. 3 och 6 §§"
+applies_to = "AB"
+parameters."månader_efter_fastställelse" = { value = 1, unit = "månader" }
+parameters."månader_efter" = { value = 7, unit = "månader" }
+
+["R-FRIST-14"]
+source = "BFL 6 kap. 7 §"
+applies_to = "EF"
+parameters."månader_efter" = { value = 6, unit = "månader" }
+
+["R-FRIST-15"]
+source = "Lagen (1930:173) om beräkning av lagstadgad tid, 2 §"
+applies_to = "alla frister ovan"

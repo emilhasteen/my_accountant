@@ -1,7 +1,7 @@
 ---
 id: karna/regelmotor
 titel: Regelpaket med versionerade regelparametrar
-status: klar för bygg
+status: byggd
 beroenden: [regelverk/bokforingslagen, regelverk/frister, karna/perioder, karna/pengar]
 äger:
   - src/my_accountant/rules/**
