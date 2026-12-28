@@ -1,7 +1,7 @@
 ---
 id: karna/kalender
 titel: Beräkning av återkommande aktiviteter per bolag
-status: klar för bygg
+status: byggd
 beroenden: [regelverk/frister, karna/perioder, karna/regelmotor]
 äger:
   - src/my_accountant/ledger/calendar.py
