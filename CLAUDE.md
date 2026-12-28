@@ -70,6 +70,8 @@ uv run pytest -q                  # bara testerna
 - `/bygg ny <beskrivning>` skriver ett utkast med frågor. `/bygg ny --idé` + en lista
   lägger till en idé per rad utan att starta något. `/bygg förfina <nod>|alla`.
 - `/stada` letar efter motsägelser mellan kontextfiler och föreslår rättelser.
+- `/arenden`, `/arende <nummer>` och `/bolag [namn]` visar ärenden och väljer bolag via
+  Agabdoc MCP. Emil har kopior på sitt Claude-konto: ändras en fil här sparas kopian om.
 
 ## Storleksbudget
 
