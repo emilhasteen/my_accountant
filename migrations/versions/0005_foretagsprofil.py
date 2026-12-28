@@ -1,4 +1,4 @@
-"""Company profiles. A version is never changed, and a proposal is only decided."""
+"""Company profiles. A version is never changed or deleted, a proposal never deleted."""
 
 from __future__ import annotations
 

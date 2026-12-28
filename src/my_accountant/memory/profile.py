@@ -14,6 +14,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields
 from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
+from itertools import pairwise
 from types import MappingProxyType
 from typing import Any, cast
 from uuid import UUID, uuid4
@@ -468,11 +469,14 @@ def _validate(before: _State, after: _State) -> None:
         raise _invalid(
             "year_end_month", "en enskild firma har kalenderår som räkenskapsår (BFL 3 kap. 1 §)"
         )
-    # The first value may start on any day, since a business can.
-    for dated in after["accounting_method"][1:]:
-        day: date = dated.valid_from
+    # The first value may start on any day, since a business can. The same method again is
+    # no change, so a profile can be filled in backwards.
+    methods: tuple[Dated[AccountingMethod], ...] = after["accounting_method"]
+    for earlier, later in pairwise(methods):
+        day = later.valid_from
         year_end = _value_on(year_ends, day - timedelta(days=1)) or year_ends[0].value
-        if (day.month, day.day) != (year_end % 12 + 1, 1):
+        starts_a_year = (day.month, day.day) == (year_end % 12 + 1, 1)
+        if later.value != earlier.value and not starts_a_year:
             raise _invalid(
                 "accounting_method",
                 f"kan bara ändras från ett räkenskapsårs första dag, inte {day}",
