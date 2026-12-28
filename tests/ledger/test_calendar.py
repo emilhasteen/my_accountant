@@ -479,6 +479,24 @@ def test_the_size_can_change_with_the_year() -> None:
     assert (due["2026-12"], due["2027-01"]) == ("2027-02-12", "2027-02-26")
 
 
+@pytest.mark.parametrize(
+    ("before", "month", "last"),
+    [(VatPeriod.QUARTER, 4, "2027-Q2"), (VatPeriod.YEAR, 12, "2027")],
+)
+def test_a_company_that_grows_can_change_to_monthly_vat_within_a_period(
+    before: VatPeriod, month: int, last: str
+) -> None:
+    day = date(2027, 5, 1)
+    profile = replace(
+        switching(before, VatPeriod.MONTH, day),
+        financial_years=tuple(years_ending(month)),
+        large_taxpayer=(*always(False), Dated(day, True)),
+    )
+    due = days(calendar(profile), ActivityKind.VAT)
+    assert last in due
+    assert due["2027-05"] == "2027-06-28"
+
+
 # --- What is missing is never guessed ---
 
 
