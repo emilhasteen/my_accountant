@@ -46,6 +46,7 @@ from my_accountant.memory.cases import (
     CaseFilters,
     CaseKind,
     CaseStatus,
+    CaseVersion,
     Span,
 )
 
@@ -161,6 +162,7 @@ Year = Annotated[
     Field(ge=1900, le=2200, description="Kalenderåret då räkenskapsåret slutar: 2025/26 är 2026."),
 ]
 Number = Annotated[int, Field(ge=1, le=2**31 - 1, description="Ärendets nummer.")]
+Version = Annotated[int, Field(ge=1, description="Visa ärendet som det var i den versionen.")]
 
 # --- What Claude sends ---
 
@@ -222,7 +224,10 @@ class Draft(_Input):
 
 
 class Changes(_Input):
-    """Nya värden. Det som inte anges är oförändrat. En lista ersätter hela den gamla."""
+    """Nya värden. Det som inte anges är oförändrat.
+
+    Ett nytt värde ersätter hela det gamla, även en lista: ta med det som fortfarande gäller.
+    """
 
     title: Text | None = Field(None, alias="titel")
     summary: str | None = Field(None, alias="sammanfattning")
@@ -429,10 +434,19 @@ def search_cases(query: Annotated[SearchQuery, Query()], conn: Transaction) -> d
 
 
 @router.get("/{number:int}")
-def show_case(number: Number, conn: Transaction) -> dict[str, Any]:
+def show_case(number: Number, conn: Transaction, version: Version | None = None) -> dict[str, Any]:
     bank = CaseBank(conn)
-    return _case(_existing(bank, number)) | {
-        "historik": [_event(event) for event in bank.history(number)]
+    versions = bank.versions(number)
+    if not versions:
+        raise LookupError(f"ärende {number} finns inte")
+    shown = len(versions) if version is None else version
+    case = bank.at_version(number, shown)
+    if case is None:
+        raise LookupError(f"ärende {number} har ingen version {version}")
+    return _case(case) | {
+        "version": shown,
+        "senaste_version": len(versions),
+        "historik": _history(versions[:shown]),
     }
 
 
@@ -482,16 +496,29 @@ def _case(case: Case) -> dict[str, Any]:
     }
 
 
-def _event(event: CaseEvent) -> dict[str, Any]:
+def _history(versions: Sequence[CaseVersion]) -> list[dict[str, Any]]:
+    """What happened in each version, with the values that were replaced."""
+    states: list[Mapping[str, object]] = [{}, *(version.state for version in versions)]
+    return [
+        {"version": version.number, **_event(version.event, before)}
+        for version, before in zip(versions, states, strict=False)
+    ]
+
+
+def _event(event: CaseEvent, before: Mapping[str, object]) -> dict[str, Any]:
+    replaced = {name: before[name] for name in event.changes if name in before}
     return {
         "handelse": _EVENTS[event.kind],
         "nar": _time(event.at),
         "vem": event.by,
         "anteckning": event.note,
-        "andringar": {
-            _NAMES[name]: _shown(value) for name, value in event.changes.items() if name in _NAMES
-        },
+        "tidigare": _named(replaced),
+        "andringar": _named(event.changes),
     }
+
+
+def _named(values: Mapping[str, object]) -> dict[str, Any]:
+    return {_NAMES[name]: _shown(value) for name, value in values.items() if name in _NAMES}
 
 
 def _time(at: datetime) -> str:
@@ -552,6 +579,7 @@ async def search_cases_tool(
 
     Utan fråga listas öppna och väntande ärenden, senast ändrade först. Med fråga kommer
     de tio bästa träffarna, även de som är klara. antal är alla som passar.
+    En träff kan bero på äldre text som har ersatts: den finns i ärendets historik.
 
     Visa svaret som en tabell och inget mer, med högst tio ord i varje cell:
     | Nr | Ärende | Status | Nästa steg |
@@ -562,13 +590,21 @@ async def search_cases_tool(
     return await call_api(ctx, "GET", "/arenden", params=params)
 
 
-async def show_case_tool(ctx: Context, nummer: Number) -> dict[str, Any]:
-    """Hämta allt om ett ärende, med källtext och historik.
+async def show_case_tool(
+    ctx: Context, nummer: Number, version: Version | None = None
+) -> dict[str, Any]:
+    """Hämta allt om ett ärende, med källtext och hela historiken från att det skapades.
+
+    Varje ändring är en egen version: tidigare är det som ersattes och andringar det nya.
+    Läs hela historiken innan du svarar, så att du vet hur ärendet har kommit hit.
+    Ange version för att se ärendet som det var då.
 
     Visa det kort: status, läget i högst två meningar och nästa steg. Ta med källtext,
-    historik och övriga uppgifter bara när användaren ber om dem.
+    historik och övriga uppgifter bara när användaren ber om dem. Visa då historiken som en
+    tabell med alla versioner, äldst först: | Version | När | Vem | Vad som hände |
     """
-    return await call_api(ctx, "GET", f"/arenden/{nummer}")
+    params: dict[str, str | int | list[str]] = {} if version is None else {"version": version}
+    return await call_api(ctx, "GET", f"/arenden/{nummer}", params=params)
 
 
 async def edit_case_tool(
@@ -580,8 +616,11 @@ async def edit_case_tool(
 ) -> dict[str, Any]:
     """Arbeta vidare med ett ärende: lägg till en anteckning, ändra uppgifter eller båda.
 
-    Skriv en anteckning om det som kommer fram, så att arbetet kan fortsätta i en
-    annan chatt. Det gamla värdet finns kvar i historiken.
+    Ny information läggs till. Skriv det som kommer fram som en anteckning, med
+    användarens uppgifter fullständiga, så att arbetet kan fortsätta i en annan chatt.
+    Ersätter du en uppgift: ta med allt i den som fortfarande gäller.
+    Varje ändring blir en ny version med tidpunkt. Inget kan tas bort ur ett ärende, så ber
+    användaren om det: säg att det gamla finns kvar i historiken.
     """
     json = {"anteckning": anteckning, "andringar": andringar.sent() if andringar else None}
     return await call_api(ctx, "PATCH", f"/arenden/{nummer}", json=json, call_id=anrop_id)
