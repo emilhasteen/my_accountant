@@ -54,8 +54,8 @@ class Ctx:
         self.paste(text)
         return self.split(draft(text, **fields))["arenden"][0]["nummer"]
 
-    def show(self, number: int) -> dict[str, Any]:
-        return self.claude.use("visa_arende", nummer=number)
+    def show(self, number: int, **arguments: object) -> dict[str, Any]:
+        return self.claude.use("visa_arende", nummer=number, **arguments)
 
     def edit(self, number: int, **changes: object) -> dict[str, Any]:
         return self.claude.change("uppdatera_arende", nummer=number, **changes)
@@ -120,6 +120,48 @@ def _(ctx: Ctx, note: str) -> None:
 def _(ctx: Ctx) -> None:
     ctx.paste(PASTED)
     ctx.split(*(draft(HOTEL, status=status) for status in ("öppet", "väntar", "klart")))
+
+
+@given(parsers.parse('ett ärende som skapades med titeln "{title}"'))
+def _(ctx: Ctx, title: str) -> None:
+    ctx.case(titel=title)
+
+
+@when(parsers.parse('titeln ändras till "{title}"'))
+def _(ctx: Ctx, title: str) -> None:
+    ctx.edit(1, andringar={"titel": title})
+
+
+@then(parsers.parse('visar version 2 i historiken att titeln gick från "{old}" till "{new}"'))
+def _(ctx: Ctx, old: str, new: str) -> None:
+    first, second = ctx.show(1)["historik"]
+    assert (first["version"], first["tidigare"]) == (1, {})
+    assert (second["version"], second["tidigare"], second["andringar"]) == (
+        2,
+        {"titel": old},
+        {"titel": new},
+    )
+
+
+@then("har varje version en tidpunkt och vem som gjorde den")
+def _(ctx: Ctx) -> None:
+    for event in ctx.show(1)["historik"]:
+        assert datetime.fromisoformat(event["nar"]).tzinfo is not None
+        assert event["vem"] == EMIL
+
+
+@then(parsers.parse('har version 1 av ärendet titeln "{title}"'))
+def _(ctx: Ctx, title: str) -> None:
+    shown = ctx.show(1, version=1)
+    assert (shown["titel"], shown["version"], shown["senaste_version"]) == (title, 1, 2)
+    assert [event["version"] for event in shown["historik"]] == [1]
+    assert shown["andrat"] == shown["historik"][0]["nar"]
+
+
+@then(parsers.parse('har den senaste versionen titeln "{title}"'))
+def _(ctx: Ctx, title: str) -> None:
+    shown = ctx.show(1)
+    assert (shown["titel"], shown["version"], shown["senaste_version"]) == (title, 2, 2)
 
 
 @given("listan över MCP-verktyg")
@@ -401,6 +443,18 @@ def test_claude_is_told_to_show_a_short_table(ctx: Ctx) -> None:
     assert "| Nr | Ärende | Status | Nästa steg |" in (search.description or "")
 
 
+def test_a_version_that_does_not_exist_is_not_found(ctx: Ctx) -> None:
+    ctx.case()
+    with pytest.raises(ToolFailed) as caught:
+        ctx.show(1, version=2)
+    assert caught.value.problem["code"] == "NOT_FOUND"
+
+
+def test_claude_is_told_to_add_and_never_drop(ctx: Ctx) -> None:
+    [edit] = [tool for tool in ctx.claude.tools() if tool.name == "uppdatera_arende"]
+    assert "Ny information läggs till" in (edit.description or "")
+
+
 def test_filters(ctx: Ctx) -> None:
     ctx.paste(PASTED)
     ctx.split(
@@ -425,7 +479,7 @@ def test_only_what_is_mentioned_changes(ctx: Ctx) -> None:
         andringar={"status": "klart", "verifikationer": ["L5"], "taggar": [], "rensa": ["motpart"]},
     )
     expected = {"status": "klart", "verifikationer": ["L5"], "taggar": [], "motpart": None}
-    same = before.keys() - expected.keys() - {"historik", "andrat"}
+    same = before.keys() - expected.keys() - {"historik", "andrat", "version", "senaste_version"}
     assert {name: after[name] for name in same} == {name: before[name] for name in same}
     assert {name: after[name] for name in expected} == expected
     assert [event["handelse"] for event in ctx.show(1)["historik"]] == [

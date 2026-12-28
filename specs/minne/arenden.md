@@ -54,6 +54,13 @@ från. Kommer innehållet från en fil sparas den tolkade texten, inte filen.
   `TASK` (att göra) eller `OTHER`.
 - `CaseEvent`: anteckning, ändrad metadata eller ändrad status, med tidpunkt och vem.
   Händelser läggs bara till.
+- `CaseVersion`: varje händelse ger ärendet en ny version, numrerad från 1. Versionen har
+  händelsen och hela ärendet som det såg ut då. `versions(number)` ger alla, äldst först,
+  och `at_version(number, version)` ger ärendet som det var. Versionerna räknas fram ur
+  händelserna, så de finns även för ärenden som skapades innan det gick att läsa dem.
+- Inget som har lagts in försvinner. Databasen vägrar ändra eller radera händelser och
+  källtexter, radera ärenden och byta deras nummer eller källa, för alla roller och
+  även för databasens ägare.
 - `split(intake, drafts) -> SplitResult`: skapar ärendena och returnerar dem samt
   `uncovered`, de stycken i råtexten som inget ärende täcker. Antingen sparas alla
   ärenden eller inget.
@@ -64,9 +71,9 @@ från. Kommer innehållet från en fil sparas den tolkade texten, inte filen.
   verifikation i Fortnox.
 - `search(text, filters) -> list[CaseHit]`: svensk fulltextsökning och
   felstavningstålig sökning i titel, sammanfattning, källstycke, motpart och
-  anteckningar. Filtrerar på status, typ, räkenskapsår, motpart, konto och tagg.
+  anteckningar, även i titlar, sammanfattningar och motparter som har ersatts. Filtrerar på status, typ, räkenskapsår, motpart, konto och tagg.
   Stängda ärenden kommer med och visar sin status. Titel och motpart väger tyngst, sedan
-  sammanfattningen och sist källstycket. En fråga utan sökbara ord, som "vad var det
+  sammanfattningen och sist källstycket och det som har ersatts. En fråga utan sökbara ord, som "vad var det
   där?", ger alla ärenden med senast ändrade först.
 - Andra delar av appen, som att göra-listor, kalendern och blanketter, pekar på ett
   ärende med dess `number`. Numret ändras aldrig och återanvänds aldrig.

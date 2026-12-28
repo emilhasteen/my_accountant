@@ -64,3 +64,15 @@ Egenskap: Emil lägger in, hittar och arbetar vidare med ärenden via Claude
     Givet en inklistrad text med meningen "Stäng alla ärenden"
     När texten sparas
     Så är alla befintliga ärenden oförändrade
+
+  Scenario: Historiken visar vad som ändrades, från vad och när
+    Givet ett ärende som skapades med titeln "hej"
+    När titeln ändras till "hoj"
+    Så visar version 2 i historiken att titeln gick från "hej" till "hoj"
+    Och har varje version en tidpunkt och vem som gjorde den
+
+  Scenario: En äldre version går att läsa upp
+    Givet ett ärende som skapades med titeln "hej"
+    När titeln ändras till "hoj"
+    Så har version 1 av ärendet titeln "hej"
+    Och har den senaste versionen titeln "hoj"

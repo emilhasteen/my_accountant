@@ -14,7 +14,7 @@ from hypothesis import settings
 from hypothesis import strategies as st
 from pytest_bdd import given, parsers, scenarios, then, when
 from sqlalchemy import text
-from sqlalchemy.exc import DataError, ProgrammingError
+from sqlalchemy.exc import DataError, DBAPIError, ProgrammingError
 
 from my_accountant.db.numbers import VoucherNumber
 from my_accountant.db.session import tenant_session
@@ -36,6 +36,7 @@ from my_accountant.memory.cases import (
     Span,
     SplitResult,
     state_after,
+    versions_of,
 )
 
 scenarios("minne/arenden.feature")
@@ -63,6 +64,7 @@ class Ctx:
     result: SplitResult | None = None
     error: InvalidDrafts | None = None
     hits: list[CaseHit] = field(default_factory=lambda: [])
+    refusal: str = ""
 
     def use[T](self, action: Callable[[CaseBank], T], tenant: UUID | None = None) -> T:
         with tenant_session(self.db.app, tenant or self.tenant) as conn:
@@ -114,6 +116,54 @@ def _(ctx: Ctx) -> None:
 def _(ctx: Ctx, note: str) -> None:
     ctx.split(draft_of(DEBT))
     ctx.use(lambda bank: bank.add_note(1, note, "Emil"))
+
+
+@given(parsers.parse('ett ärende med titeln "{title}"'))
+def _(ctx: Ctx, title: str) -> None:
+    ctx.split(draft_of(DEBT, title=title))
+
+
+@when(parsers.parse('titeln ändras till "{title}"'))
+def _(ctx: Ctx, title: str) -> None:
+    ctx.use(lambda bank: bank.update(1, "Emil", title=title))
+
+
+@when(parsers.parse("databasens ägare försöker {action} {table}"))
+def _(ctx: Ctx, action: str, table: str) -> None:
+    change = {
+        "case_events": "note = 'Annat'",
+        "case_intakes": "text = 'Annat'",
+        "cases": "intake_id = intake_id",
+    }[table]
+    statement = {
+        "ändra": f"UPDATE {table} SET {change}",
+        "radera": f"DELETE FROM {table}",
+        "tömma": f"TRUNCATE {table} CASCADE",
+    }[action]
+    with pytest.raises(DBAPIError) as caught, ctx.db.owner.begin() as conn:
+        conn.execute(text(statement))
+    ctx.refusal = str(caught.value.orig)
+    assert f"{table} is only added to" in ctx.refusal
+
+
+@then("vägrar databasen")
+def _(ctx: Ctx) -> None:
+    assert "is only added to" in ctx.refusal
+    assert len(ctx.use(lambda bank: bank.history(1))) == 2
+
+
+@then("har ärendet två versioner med var sin tidpunkt")
+def _(ctx: Ctx) -> None:
+    first, second = ctx.use(lambda bank: bank.versions(1))
+    assert (first.number, second.number) == (1, 2)
+    assert first.event.at < second.event.at
+
+
+@then(parsers.parse('är titeln "{old}" i version 1 och "{new}" i version 2'))
+def _(ctx: Ctx, old: str, new: str) -> None:
+    for number, title in ((1, old), (2, new)):
+        case = ctx.use(lambda bank, n=number: bank.at_version(1, n))
+        assert case is not None and case.title == title
 
 
 @given(parsers.parse('text som är tolkad ur filen "{name}"'))
@@ -304,6 +354,13 @@ def test_the_current_state_follows_from_the_events(db: Database, steps: list[obj
         state = state_after(ctx.use(lambda bank, n=number: bank.history(n)))
         assert state == {name: getattr(case, name) for name in state}
         assert {"title", "status", "related", "source_spans", "amounts"} <= state.keys()
+        events = ctx.use(lambda bank, n=number: bank.history(n))
+        versions = versions_of(events)
+        assert [version.event for version in versions] == list(events)
+        assert [version.state for version in versions] == [
+            state_after(events[:count]) for count in range(1, len(events) + 1)
+        ]
+        assert ctx.use(lambda bank, n=number: bank.at_version(n, len(events))) == case  # noqa: B023
     intake = ctx.use(lambda bank: bank.intake(ctx.case().intake_id))
     assert intake is not None and intake.text == TEXT
 
@@ -544,6 +601,34 @@ def test_an_update_that_changes_nothing_leaves_no_event(ctx: Ctx) -> None:
     ctx.split(draft_of(DEBT))
     ctx.use(lambda bank: bank.update(1, "Emil", status=CaseStatus.OPEN))
     assert len(ctx.use(lambda bank: bank.history(1))) == 1
+
+
+def test_an_earlier_version_is_the_whole_case_as_it_was(ctx: Ctx) -> None:
+    ctx.split(CaseDraft("Skuld", (span_of(TEXT, DEBT),), "Oklart", tags=("bokslut",)))
+    before = ctx.case()
+    ctx.use(lambda bank: bank.update(1, "Emil", summary="", tags=(), status=CaseStatus.CLOSED))
+    assert ctx.use(lambda bank: bank.at_version(1, 1)) == before
+    for case, version in ((1, 0), (1, 3), (2, 1)):
+        assert ctx.use(lambda bank, c=case, v=version: bank.at_version(c, v)) is None
+
+
+@pytest.mark.parametrize("field", ["title", "summary", "counterparty"])
+def test_a_replaced_text_is_still_found_but_weighs_less(ctx: Ctx, field: str) -> None:
+    ctx.split(draft_of(DEBT), draft_of(DEBT))
+    for number, words in ((1, "Traktorn"), (1, "Resan"), (2, "Traktorn")):
+        changes: dict[str, Any] = {field: words}
+        ctx.use(lambda bank, n=number, c=changes: bank.update(n, "Emil", **c))
+    ctx.use(lambda bank: bank.add_note(1, "Senast ändrat", "Emil"))
+    assert ctx.search("traktorn") == [2, 1]
+
+
+def test_a_replaced_text_is_not_found_by_another_tenant(ctx: Ctx) -> None:
+    other = Ctx(ctx.db, ctx.db.new_tenant())
+    for each in (ctx, other):
+        each.split(draft_of(DEBT))
+    for title in ("Traktorn", "Resan"):
+        ctx.use(lambda bank, t=title: bank.update(1, "Emil", title=t))
+    assert (ctx.search("traktorn"), other.search("traktorn")) == ([1], [])
 
 
 def test_a_text_can_be_split_in_several_rounds(ctx: Ctx) -> None:

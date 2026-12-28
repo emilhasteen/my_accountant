@@ -50,3 +50,32 @@ Egenskap: Ärenden sparas med metadata och går att hitta igen
     Givet två ärenden för tenant A
     När det första kopplas till det andra
     Så visar båda ärendena kopplingen
+
+  Scenario: Varje ändring ger en ny version och den gamla finns kvar
+    Givet ett ärende med titeln "hej"
+    När titeln ändras till "hoj"
+    Så har ärendet två versioner med var sin tidpunkt
+    Och är titeln "hej" i version 1 och "hoj" i version 2
+
+  Scenario: Ett ärende hittas på text som har ersatts
+    Givet ett ärende med titeln "Hyrbilen"
+    När titeln ändras till "Resan"
+    Och tenant A söker efter "hyrbilen"
+    Så är ärendet en av träffarna
+
+  Abstrakt Scenario: Inte ens databasens ägare kan ta bort något ur ett ärende
+    Givet ett ärende med anteckningen "Fakturan betalades två gånger"
+    När databasens ägare försöker <åtgärd> <tabell>
+    Så vägrar databasen
+
+    Exempel:
+      | åtgärd | tabell       |
+      | ändra  | case_events  |
+      | radera | case_events  |
+      | tömma  | case_events  |
+      | ändra  | case_intakes |
+      | radera | case_intakes |
+      | tömma  | case_intakes |
+      | ändra  | cases        |
+      | radera | cases        |
+      | tömma  | cases        |
