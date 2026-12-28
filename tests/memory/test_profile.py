@@ -65,7 +65,7 @@ PERSONAL_NUMBER = "850101-1236"
 # A complete first profile. Fields that change over time apply from START.
 COMPLETE: dict[str, object] = {
     "company_form": CompanyForm.AB,
-    "organization_number": "556000-0001",
+    "organisation_number": "556000-0001",
     "year_end_month": 12,
     "accounting_method": AccountingMethod.ACCRUAL,
     "vat_period": VatPeriod.QUARTER,
@@ -76,10 +76,10 @@ COMPLETE: dict[str, object] = {
     "eu_trade": False,
     "large_taxpayer": False,
 }
-FIXED = {"company_form", "organization_number", "industry", "notes"}
+FIXED = {"company_form", "organisation_number", "industry", "notes"}
 SOLE_TRADER: dict[str, object] = {
     "company_form": CompanyForm.EF,
-    "organization_number": PERSONAL_NUMBER,
+    "organisation_number": PERSONAL_NUMBER,
 }
 
 
@@ -301,7 +301,7 @@ def _(ctx: Ctx) -> None:
 def _(ctx: Ctx) -> None:
     ctx.other = ctx.db.new_tenant()
     ctx.change(*first({"notes": "Bolag A"}))
-    ctx.change(*first({"notes": "Bolag B", "organization_number": "556000-0002"}), tenant=ctx.other)
+    ctx.change(*first({"notes": "Bolag B", "organisation_number": "556000-0002"}), tenant=ctx.other)
 
 
 @when("det ena bolagets profil läses")
@@ -312,7 +312,7 @@ def _(ctx: Ctx) -> None:
 @then("syns bara dess egna uppgifter")
 def _(ctx: Ctx) -> None:
     assert ctx.seen is not None
-    assert (ctx.seen.notes, ctx.seen.organization_number) == ("Bolag A", "556000-0001")
+    assert (ctx.seen.notes, ctx.seen.organisation_number) == ("Bolag A", "556000-0001")
     assert ctx.use(lambda store: store.history()) == (ctx.seen,)
 
 
@@ -410,7 +410,7 @@ def test_only_a_field_that_changes_over_time_has_a_first_day(
 
 @pytest.mark.parametrize(
     ("name", "value"),
-    [("company_form", CompanyForm.EF), ("organization_number", "556000-0002")],
+    [("company_form", CompanyForm.EF), ("organisation_number", "556000-0002")],
 )
 def test_form_and_number_never_change(company: Ctx, name: str, value: object) -> None:
     error = company.refused(FieldChange(name, value))
@@ -436,6 +436,18 @@ def test_the_first_accounting_method_may_start_with_the_business(ctx: Ctx) -> No
     founded = date(2026, 3, 16)
     changes = [FieldChange(c.field, c.value, founded if c.valid_from else None) for c in first()]
     assert ctx.change(*changes).on(founded).accounting_method == AccountingMethod.ACCRUAL
+
+
+def test_the_same_accounting_method_can_be_filled_in_backwards(ctx: Ctx) -> None:
+    registered = date(2026, 8, 10)
+    ctx.change(
+        *[FieldChange(c.field, c.value, registered if c.valid_from else None) for c in first()]
+    )
+    ctx.change(FieldChange("accounting_method", AccountingMethod.ACCRUAL, START))
+    methods = ctx.current().accounting_method
+    assert methods == tuple(Dated(day, AccountingMethod.ACCRUAL) for day in (START, registered))
+    cash = FieldChange("accounting_method", AccountingMethod.CASH, START)
+    assert ctx.refused(cash).field == "accounting_method"
 
 
 def test_a_broken_year_moves_the_day_when_the_method_can_change(ctx: Ctx) -> None:
@@ -551,12 +563,12 @@ def test_a_personal_number_is_never_written_out(ctx: Ctx) -> None:
     ctx.propose(first(SOLE_TRADER))
     ctx.approve(ctx.proposals[-1].id)
     profile = ctx.current()
-    assert profile.organization_number == PERSONAL_NUMBER
-    changed = ctx.refused(FieldChange("organization_number", "850101-1244"))
-    invalid = ctx.refused(FieldChange("organization_number", "850101-12"))
+    assert profile.organisation_number == PERSONAL_NUMBER
+    changed = ctx.refused(FieldChange("organisation_number", "850101-1244"))
+    invalid = ctx.refused(FieldChange("organisation_number", "850101-12"))
     written = [
         *(repr(shown) for shown in (profile, profile.on(START), ctx.proposals[-1])),
-        repr(FieldChange("organization_number", PERSONAL_NUMBER)),
+        repr(FieldChange("organisation_number", PERSONAL_NUMBER)),
         *(shown(error) for error in (changed, invalid) for shown in (str, repr)),
     ]
     assert not any("850101" in shown for shown in written)

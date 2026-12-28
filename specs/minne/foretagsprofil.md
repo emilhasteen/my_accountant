@@ -1,7 +1,7 @@
 ---
 id: minne/foretagsprofil
 titel: Företagsprofil per tenant med godkända ändringar
-status: klar för bygg
+status: byggd
 beroenden: [regelverk/foretagsprofil, data/schema, karna/perioder]
 äger:
   - src/my_accountant/memory/profile.py
