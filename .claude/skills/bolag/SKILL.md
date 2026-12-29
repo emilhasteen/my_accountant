@@ -38,6 +38,8 @@ Därefter, tills Emil väljer ett annat:
 - Kontrollera att `bolag` i varje svar är det valda bolaget. Är det ett annat: stanna och
   säg det innan något mer görs.
 - Ändra aldrig i ett annat bolag än det valda. Ber Emil om det: låt Emil byta först.
+- Undantag: "Alla bolag" får visas med `/kalender alla` och dess rader markeras med
+  `/klar`. Det byter inte bolag.
 - Ta inte med uppgifter från det förra bolaget efter ett byte.
 
 Valet är en instruktion i chatten, inte en spärr. Vill Emil vara säker på att ett bolag
