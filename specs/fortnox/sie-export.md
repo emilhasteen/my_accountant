@@ -26,7 +26,8 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 ## Checklista
 
 - Vem: Emil via Claude, med rollen ansvarig.
-- Startar: ett verktygsanrop. Inget exporteras av sig självt.
+- Startar: ett verktygsanrop. Inget exporteras av sig självt eller enligt
+  ett schema.
 - Bolagsformer och bokföringsmetod: samma för alla.
 - Lagregler: BFL 5 kap. 7 § (verifikationens innehåll) och 11 § (vem som exporterade vad
   och när).
@@ -47,7 +48,8 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 - En fil gäller ett bolag och ett räkenskapsår.
 - Verifikationerna får serien `A` och inget nummer. Fortnox sätter numret.
 - Räkenskapsår och låsta perioder kommer ur kopian. Har inget hämtats blir felet
-  `NOT_FETCHED`. En verifikation vars period har låsts efter godkännandet följer inte med,
+  `NOT_FETCHED`. Exporten hämtar aldrig själv från Fortnox. Svaret säger när kopian
+  senast hämtades, och att en period som har låsts därefter inte syns. En verifikation vars period har låsts efter godkännandet följer inte med,
   och svaret säger vilken och varför.
 - Emil får en länk från Claude. Den öppnas i webbläsaren, kräver inloggning och rollen
   ansvarig i bolaget, och slutar gälla efter 15 minuter. Filen skickas aldrig som text i

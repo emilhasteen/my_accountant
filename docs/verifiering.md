@@ -7,7 +7,7 @@ testar det. Källa: designdokumentet, avsnittet "Verifieringsmönster för kvali
 |---|---|---|---|
 | Kärnan | matematik: invarianter | Hypothesis, `RuleBasedStateMachine`, mutmut (≥ 90 % i `ledger/` och `rules/`) | `karna/*`, `karna/tillstandsmaskin`, `grund/ci-grindar` |
 | Regelverket | lagtexten | Gherkin på svenska som citerar paragrafen | `regelverk/*` |
-| Integrationen | Fortnox | vcrpy, nattligt livekontrakt, differentialtest via SIE | `fortnox/*` |
+| Integrationen | Fortnox | vcrpy, livekontrakt mot ett testbolag på begäran, differentialtest via SIE | `fortnox/*` |
 | API och databas | specen och RLS | Schemathesis, pgTAP, Testcontainers | `data/*`, `api/grund` |
 | Agenterna | märkt facit ur SIE-historiken | Inspect AI, kalibrering, adversariella fall, Langfuse | `agenter/*` |
 | Helheten | Emil i skuggläge | jämförelse mot egen bokföring | `agenter/underlag-till-verifikation` |
