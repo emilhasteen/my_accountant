@@ -1,7 +1,7 @@
 ---
 id: mcp/nytt-bolag
 titel: Skapa ett nytt bolag via Claude
-status: utkast
+status: klar för bygg
 beroenden: [mcp/kalender-alla, mcp/onboarding, drift/server]
 äger:
   - src/my_accountant/mcp/new_company.py
@@ -12,6 +12,7 @@ beroenden: [mcp/kalender-alla, mcp/onboarding, drift/server]
   - drift/compose.yaml
   - drift/exempel.env
   - drift/README.md
+  - tests/api/test_login_service.py
   - tests/mcp/test_new_company.py
   - tests/mcp/test_all_companies.py
 kontext:
@@ -47,10 +48,10 @@ bolagets uppgifter, och därefter har bolaget en kalender. Inget görs på serve
 
 ## Gränssnitt
 
-- `skapa_bolag(namn, anrop_id)` finns i "Alla bolag" (ADR 0017) och svarar med bolagets namn, adress och nästa steg: lägg till
-  adressen under Customize > Connectors i Claude, logga in och börja med
-  `visa_bolagsuppgifter`. Anslutningen läggs alltid till för hand, eftersom en server inte
-  kan göra det i Claude.
+- `skapa_bolag(namn, anrop_id)` finns i "Alla bolag" (ADR 0017). Det svarar med bolagets
+  namn, adress och nästa steg: lägg till adressen under Customize > Connectors i Claude,
+  logga in och börja med `visa_bolagsuppgifter`. Anslutningen läggs alltid till för hand,
+  eftersom en server inte kan göra det i Claude.
 - Verktyget tar inget tenant-id. Id:t räknas fram ur användaren och `anrop_id`, så att ett
   upprepat anrop ger samma bolag.
 - Vem som får skapa bolag står i inställningen `FAR_SKAPA_BOLAG`, en lista med användar-id
@@ -62,22 +63,22 @@ bolagets uppgifter, och därefter har bolaget en kalender. Inget görs på serve
 - Adressen läggs in hos inloggningstjänsten först och bolaget i databasen sedan. Går något
   fel säger svaret vad, och samma `anrop_id` fortsätter där det tog slut.
 - Koden för inloggningstjänsten ligger i en egen fil bakom ett litet gränssnitt, så att
-  tjänsten går att byta (ADR 0012). För Auth0 skapas ett API (RS256) och en
-  standardbehörighet för tredjepartsappar med `subject_type` `user`.
+  tjänsten går att byta (ADR 0012). Hos Auth0 används Management API:
+  - `POST /api/v2/resource-servers` med adressen som `identifier` och `signing_alg` `RS256`.
+  - `POST /api/v2/client-grants` med `default_for` `third_party_clients`, `subject_type`
+    `user` och adressen som `audience`. Utan den nekas Claude inloggning.
+  - Finns någon av dem redan med rätt värden räknas steget som klart.
+- Nyckeln är en maskin-till-maskin-app hos Auth0 med bara `create:resource_servers`,
+  `create:client_grants` och motsvarande `read:`. Den ligger i `.env` på servern och når
+  aldrig loggar, felsvar eller Claude. `create:client_grants` kan troligen användas för att
+  ge nyckeln fler rättigheter, så den behandlas som full kontroll över inloggningen.
+- Saknas nyckeln startar appen ändå, och bara `skapa_bolag` svarar med ett fel som säger
+  vad som saknas. `drift/README.md` beskriver hur nyckeln skapas och byts.
+- Är tjänstens gräns för antal API:er nådd skapas inget, och svaret säger det. Auth0:s
+  gratisnivå tillåter 10. Varje bolag tar ett och "Alla bolag" ett.
 
 ## Utanför
 
 - Att byta namn på, avsluta eller ta bort ett bolag.
 - Att ge andra en roll. Det görs med `drift/admin roll`.
 - Bolagets uppgifter (`mcp/onboarding`) och kopplingen till Fortnox (`fortnox/adapter`).
-
-## Öppna frågor
-
-1. Hur läggs adressen in hos Auth0?
-   A) av appen (rekommenderas). Nyckeln behöver `create:resource_servers` och
-   `create:client_grants`. Den senare kan troligen användas för att ge nyckeln fler
-   rättigheter, så den ska behandlas som full kontroll över inloggningstjänsten.
-   B) för hand. Svaret visar vad som ska fyllas i, och ingen nyckel behövs.
-
-Att verifiera: Auth0:s gratisnivå tillåter 10 API:er. Varje bolag tar ett, och "Alla
-bolag" ett. Räknas Auth0:s eget Management API med ryms 8 bolag, annars 9.

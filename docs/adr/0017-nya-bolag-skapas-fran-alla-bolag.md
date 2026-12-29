@@ -18,9 +18,13 @@ En egen anslutning för att skapa bolag skulle bli en till att hålla reda på.
   räcker inte.
 - Den som skapar bolaget blir dess ansvariga. Ingen kan få en roll i ett befintligt bolag
   den här vägen.
+- Appen lägger själv in bolagets adress hos inloggningstjänsten, med en nyckel som bara
+  finns på servern. Anslutningen i Claude läggs till för hand.
 - Bolagets uppgifter läggs in i bolagets egen anslutning.
 
 ## Konsekvenser
 
+- Den som får tag i nyckeln kan troligen styra hela inloggningen. Den som tar sig in på
+  servern når redan databasen, så risken bedöms som godtagbar.
 - Ett nytt bolag syns direkt i "Alla bolag", under det som saknar uppgifter.
 - Att byta namn på eller ta bort bolag kräver ett nytt beslut.

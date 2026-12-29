@@ -35,6 +35,17 @@ Egenskap: Ett nytt bolag skapas via Claude
     Så finns inget nytt bolag och svaret säger vad som gick fel
     Och samma anrop lyckas när tjänsten svarar igen
 
+  Scenario: Gränsen hos inloggningstjänsten är nådd
+    Givet att inloggningstjänsten inte tar emot fler adresser
+    När Emil skapar bolaget "Exempel AB"
+    Så finns inget nytt bolag och svaret säger att gränsen är nådd
+
+  Scenario: Nyckeln till inloggningstjänsten saknas
+    Givet en server utan nyckel till inloggningstjänsten
+    När Emil skapar bolaget "Exempel AB"
+    Så skapas inget och svaret säger vilken inställning som saknas
+    Och kalendern för alla bolag fungerar som vanligt
+
   Scenario: Ett befintligt bolag påverkas aldrig
     Givet tenant C, där Emil inte har någon roll
     När Emil skapar bolaget "Exempel AB"
