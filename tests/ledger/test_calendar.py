@@ -14,6 +14,8 @@ Interface under test, in ``ledger.calendar``:
   day of the periods in question that lies in a financial year. The years must
   reach ``end`` unless the business ceased, and go back to every year with a deadline from
   ``start`` unless the first one is ``STARTED``.
+* ``activities(..., reconciled)`` takes the months that there is something to reconcile for.
+  Each is due on the last day of the next month, which no holiday moves.
 """
 
 from __future__ import annotations
@@ -42,7 +44,7 @@ from my_accountant.ledger.calendar import (
     activities,
 )
 from my_accountant.ledger.company import CompanyForm
-from my_accountant.ledger.periods import FinancialYear, YearDeviation
+from my_accountant.ledger.periods import FinancialYear, Period, YearDeviation
 from my_accountant.rules.holidays import next_weekday
 from my_accountant.rules.package import package_for
 
@@ -694,3 +696,27 @@ def test_preliminary_tax_is_paid_every_month(month: int) -> None:
 def test_the_interval_must_not_be_backwards() -> None:
     with pytest.raises(ValueError):
         calendar(company(), date(2027, 2, 1), date(2027, 1, 31))
+
+
+# --- Reconciliation ---
+
+
+@for_all(
+    st.sets(st.builds(Period, st.integers(2026, 2028), st.integers(1, 12))),
+    st.booleans(),
+    st.dates(date(2026, 1, 1), date(2028, 12, 31)),
+)
+def test_each_month_is_reconciled_once_by_the_end_of_the_next(
+    months: set[Period], employer: bool, last: date
+) -> None:
+    profile = company(vat=VatPeriod.QUARTER, employer=employer)
+    ordinary = activities(profile, [], RULES, date(2026, 1, 1), last)
+    found = activities(profile, [], RULES, date(2026, 1, 1), last, sorted(months))
+    added = [a for a in found if a.kind == ActivityKind.RECONCILIATION]
+    assert [a for a in found if a not in added] == ordinary
+    ends = {month: month_start(month.year * 12 + month.month + 1) - DAY for month in months}
+    assert {(a.period, a.due_date) for a in added} == {
+        (str(month), end) for month, end in ends.items() if end <= last
+    }
+    assert len(added) == len({a.period for a in added})
+    assert all(a.rule_id is None for a in added)

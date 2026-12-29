@@ -10,7 +10,7 @@ import calendar
 import hashlib
 import json
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
@@ -25,7 +25,7 @@ from my_accountant.db.rows import query_all
 from my_accountant.ledger.accounts import AccountNumber
 from my_accountant.ledger.calendar import Interval
 from my_accountant.ledger.money import Money
-from my_accountant.ledger.periods import FinancialYear, Period
+from my_accountant.ledger.periods import FinancialYear, Period, YearDeviation
 from my_accountant.ledger.reconciliation import (
     AccountKind,
     BankReconciliation,
@@ -56,6 +56,18 @@ class Status(StrEnum):
     APPROVED = "APPROVED"
     CHANGED = "CHANGED"
     """Approved, but with other figures than now."""
+
+    @property
+    def label(self) -> str:
+        """The status in Swedish."""
+        return {
+            "MISSING": "saknar underlag",
+            "BALANCED": "stämmer",
+            "DIFFERS": "avviker",
+            "EXPLAINED": "förklarad",
+            "APPROVED": "godkänd",
+            "CHANGED": "ändrad efter godkännandet",
+        }[self]
 
 
 class Source(StrEnum):
@@ -151,6 +163,14 @@ class ReconciliationStore:
     def __init__(self, conn: Connection, financial_years: Sequence[FinancialYear]) -> None:
         self._conn = conn
         self._years = tuple(financial_years)
+        # What has been read and computed since the last change, so that a calendar with many
+        # months does not read the same documents for each of them.
+        self._known: dict[object, Any] = {}
+
+    def _once[T](self, key: object, find: Callable[[], T]) -> T:
+        if key not in self._known:
+            self._known[key] = find()
+        return self._known[key]
 
     # --- What is reconciled ---
 
@@ -185,12 +205,13 @@ class ReconciliationStore:
         interval: Interval,
         valid_from: date,
         by: str,
+        valid_to: date | None = None,
     ) -> ReconciliationAccount:
         self._lock()
         _require(name, "det saknas ett namn")
         new_id = uuid4()
         account = ReconciliationAccount(
-            str(new_id), kind, name.strip(), tuple(accounts), interval, valid_from
+            str(new_id), kind, name.strip(), tuple(accounts), interval, valid_from, valid_to
         )
         self._require_free(account)
         self._add(
@@ -203,6 +224,8 @@ class ReconciliationStore:
             interval=interval,
             valid_from=valid_from,
         )
+        if valid_to:
+            self._add("reconciliation_account_ends", by, account_id=new_id, last_day=valid_to)
         return account
 
     def end_account(self, account_id: str, last_day: date, by: str) -> None:
@@ -233,13 +256,26 @@ class ReconciliationStore:
     def _due(
         self, accounts: Sequence[ReconciliationAccount], month: Period
     ) -> tuple[ReconciliationAccount, ...]:
+        end = _month_end(month)
+        in_business = [self._in_business(account) for account in accounts]
+        there = [account for account in in_business if account and account.valid_from <= end]
         method = AccountingMethod.ACCRUAL
-        if any(account.kind != AccountKind.BANK for account in accounts):
-            method = self._method(_month_end(month))
-        return tuple(due_accounts(accounts, month, self._years, method))
+        if any(account.kind != AccountKind.BANK for account in there):
+            method = self._method(end)
+        due = {account.id for account in due_accounts(there, month, self._years, method)}
+        return tuple(account for account in accounts if account.id in due)
+
+    def _in_business(self, account: ReconciliationAccount) -> ReconciliationAccount | None:
+        """The account from the first day of the business to its last, if it applied then."""
+        start, end = account.valid_from, account.valid_to
+        if self._years and self._years[0].deviation == YearDeviation.STARTED:
+            start = max(start, self._years[0].start)
+        if self._years and self._years[-1].deviation == YearDeviation.CEASED:
+            end = min(end or date.max, self._years[-1].end)
+        return None if end and end < start else replace(account, valid_from=start, valid_to=end)
 
     def _method(self, day: date) -> AccountingMethod:
-        profile = ProfileStore(self._conn).current()
+        profile = self._once("profile", ProfileStore(self._conn).current)
         for value in reversed(profile.accounting_method if profile else ()):
             if value.valid_from <= day:
                 return value.value
@@ -316,24 +352,23 @@ class ReconciliationStore:
         account = self._account(account_id)
         computed = self._compute(account, month)
         figures = _figures(account, month, computed) if computed.result else None
-        by_account = {"account": UUID(account.id), "month": str(month)}
+        explanations, decisions = (
+            [
+                row
+                for row in self._select(
+                    f"SELECT * FROM {table} WHERE account_id = :account", account=UUID(account.id)
+                )
+                if row["month"] == str(month)
+            ]
+            for table in ("reconciliation_explanations", "reconciliation_decisions")
+        )
         explanation = next(
             (
                 Explanation(row["text"], row["case_number"], row["by"], row["at"])
-                for row in reversed(
-                    self._select(
-                        "SELECT * FROM reconciliation_explanations"
-                        " WHERE account_id = :account AND month = :month",
-                        **by_account,
-                    )
-                )
+                for row in reversed(explanations)
                 if row["figures"] == figures
             ),
             None,
-        )
-        decisions = self._select(
-            "SELECT * FROM reconciliation_decisions WHERE account_id = :account AND month = :month",
-            **by_account,
         )
         approval = _approval(decisions[-1]) if decisions and decisions[-1]["approved"] else None
         if approval:
@@ -368,13 +403,26 @@ class ReconciliationStore:
             )
         if account.kind != AccountKind.BANK:
             return self._compute_subledger(account, month)
-        bank = _Timeline(self._statements("account_id = :key", UUID(account.id)), Source.BANK, None)
+        bank = self._once(
+            ("bank", account.id),
+            lambda: _Timeline(
+                self._statements("account_id = :key", UUID(account.id)), Source.BANK, None
+            ),
+        )
         [number] = account.accounts
         book = self._book(number)
-        groups = self._groups(account)
+        groups = self._once(("groups", account.id), lambda: self._groups(account))
+        earlier: dict[Period, _Computed] = self._once(("computed", account.id), lambda: {})
         carried = Unmatched((), ())
         computed: _Computed | None = None
         for each in _months(account.valid_from, month):
+            if each in earlier and not (new and each == month):
+                computed = earlier[each]
+                before = computed.result
+                carried = Unmatched((), ())
+                if isinstance(before, BankReconciliation):
+                    carried = before.unmatched
+                continue
             if not self._due([account], each):
                 continue
             start, end = self._days(account, each)
@@ -390,17 +438,22 @@ class ReconciliationStore:
                 carried = Unmatched((), ())
                 missing = [m for m in (in_bank, in_book) if not isinstance(m, Statement)]
                 computed = _Computed(start, end, tuple(m for part in missing for m in part), None)
+            if not (new and each == month):
+                earlier[each] = computed
         assert computed is not None  # the month itself is due
         return computed
 
     def _compute_subledger(self, account: ReconciliationAccount, month: Period) -> _Computed:
         start, end = self._days(account, month)
         missing: list[Missing] = []
-        documents = self._select(
-            "SELECT * FROM reconciliation_subledgers WHERE account_id = :account AND as_of = :day",
-            account=UUID(account.id),
-            day=end,
-        )
+        documents = [
+            row
+            for row in self._select(
+                "SELECT * FROM reconciliation_subledgers WHERE account_id = :account",
+                account=UUID(account.id),
+            )
+            if row["as_of"] == end
+        ]
         if not documents:
             missing.append(Missing(Source.SUBLEDGER, end, end))
         book: list[Statement] = []
@@ -436,7 +489,8 @@ class ReconciliationStore:
                 if year is None:
                     raise ValueError(f"räkenskapsåret för {month} saknas")
                 start = year.start
-        return max(start, account.valid_from), min(end, account.valid_to or end)
+        there = self._in_business(account) or account
+        return max(start, there.valid_from), min(end, there.valid_to or end)
 
     # --- What a person decides ---
 
@@ -558,8 +612,11 @@ class ReconciliationStore:
         raise LookupError(f"avstämningskontot {account_id} finns inte")
 
     def _book(self, number: AccountNumber) -> _Timeline:
-        return _Timeline(
-            self._statements("ledger_account = :key", number.value), Source.BOOK, number
+        return self._once(
+            ("book", number.value),
+            lambda: _Timeline(
+                self._statements("ledger_account = :key", number.value), Source.BOOK, number
+            ),
         )
 
     def _statements(self, condition: str, key: object) -> list[Statement]:
@@ -595,7 +652,10 @@ class ReconciliationStore:
         ]
 
     def _select(self, query: str, **params: object) -> list[RowMapping]:
-        return query_all(self._conn, text(f"{query} ORDER BY position"), **params)
+        return self._once(
+            (query, *params.values()),
+            lambda: query_all(self._conn, text(f"{query} ORDER BY position"), **params),
+        )
 
     def _add(self, table: str, by: str, **values: object) -> None:
         _require(by, "det saknas vem som gör ändringen")
@@ -610,9 +670,11 @@ class ReconciliationStore:
             )
         )
         self._conn.execute(query, values)
+        self._known.clear()
 
     def _lock(self) -> None:
         """One change at a time in each company, so that none is built on old figures."""
+        self._known.clear()
         self._conn.execute(
             text(
                 "SELECT pg_advisory_xact_lock("

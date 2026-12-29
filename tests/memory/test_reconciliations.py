@@ -30,7 +30,7 @@ from hypothesis import given as for_all
 from hypothesis import settings
 from hypothesis import strategies as st
 from pytest_bdd import given, parsers, scenarios, then, when
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.exc import ProgrammingError
 
 from my_accountant.db.session import tenant_session
@@ -642,3 +642,100 @@ def test_how_a_statement_is_split_into_files_does_not_matter(
         ctx.bank(*statements)
         ctx.book(january())
     assert split.get().result == whole.get().result
+
+
+# --- With the calendar ---
+
+
+def test_an_account_can_be_added_before_one_that_is_there(db: Database) -> None:
+    ctx = Ctx(db, db.new_tenant())
+
+    def add(store: ReconciliationStore, start: str, end: str | None) -> None:
+        store.add_account(
+            AccountKind.BANK,
+            "Banken",
+            [BANK],
+            Interval.MONTH,
+            day(start),
+            "emil",
+            day(end) if end else None,
+        )
+
+    ctx.use(lambda store: add(store, "2027-03-01", None))
+    ctx.use(lambda store: add(store, "2027-01-01", "2027-02-28"))
+    assert [
+        (account.valid_from.isoformat(), account.valid_to and account.valid_to.isoformat())
+        for account in ctx.use(lambda store: store.accounts())
+    ] == [("2027-03-01", None), ("2027-01-01", "2027-02-28")]
+    for start, end in (("2027-01-01", "2027-01-31"), ("2027-02-01", "2027-03-01")):
+        refused = ctx.refused(lambda store, s=start, e=end: add(store, s, e))
+        assert refused == RefusalCode.ACCOUNT_TAKEN
+    with pytest.raises(ValueError, match="slutar"):
+        ctx.use(lambda store: add(store, "2026-12-31", "2026-12-01"))
+
+
+def test_a_store_that_has_read_sees_its_own_changes(db: Database) -> None:
+    """The same store reads, changes and reads again, as a tool does in one call."""
+    ctx = Ctx(db, db.new_tenant())
+
+    def steps(store: ReconciliationStore) -> list[Status]:
+        account = store.add_account(
+            AccountKind.BANK, "Banken", [BANK], Interval.MONTH, START, "emil"
+        )
+        seen = [store.reconciliation(account.id, FEBRUARY).status]
+
+        def look() -> AccountReconciliation:
+            found = store.reconciliation(account.id, FEBRUARY)
+            seen.append(found.status)
+            return found
+
+        paid = row("2027-01-12", "100,00")
+        for each in (january(paid), february(opening="100,00")):
+            store.add_bank_statement(account.id, each, "bank.pdf", "emil")
+            store.add_book_statement(BANK, each, "huvudbok.pdf", "emil")
+        store.approve(account.id, FEBRUARY, look().figures or "", "emil")
+        look()
+        # January changes what is carried to February.
+        store.add_book_statement(BANK, january(opening="100,00"), "huvudbok.pdf", "emil")
+        look()
+        store.withdraw(account.id, FEBRUARY, "emil")
+        look()
+        return seen
+
+    assert ctx.use(steps) == [
+        Status.MISSING,
+        Status.BALANCED,
+        Status.APPROVED,
+        Status.CHANGED,
+        Status.DIFFERS,
+    ]
+
+
+@pytest.mark.parametrize("kind", [AccountKind.BANK, AccountKind.PAYABLES])
+def test_a_year_is_read_once(db: Database, kind: AccountKind) -> None:
+    """The calendar asks for every month, so that must not read everything each time."""
+    ctx = Ctx(db, db.new_tenant())
+    ctx.set_method(AccountingMethod.ACCRUAL)
+    number = BANK if kind == AccountKind.BANK else PAYABLES
+
+    def queries(store: ReconciliationStore) -> tuple[int, int]:
+        account = store.add_account(kind, "Kontot", [number], Interval.MONTH, START, "emil")
+        counts: list[int] = []
+        conn = store._conn  # pyright: ignore[reportPrivateUsage]
+        count = 0
+
+        def each(*_: object) -> None:
+            nonlocal count
+            count += 1
+
+        event.listen(conn, "before_cursor_execute", each)
+        for months in (1, 12):
+            store.add_book_statement(number, january(), "huvudbok.pdf", "emil")
+            count = 0
+            for month in range(1, months + 1):
+                store.reconciliation(account.id, Period(2027, month))
+            counts.append(count)
+        return counts[0], counts[1]
+
+    one, twelve = ctx.use(queries)
+    assert one == twelve

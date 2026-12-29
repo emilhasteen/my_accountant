@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from enum import StrEnum
 
 from my_accountant.ledger.company import CompanyForm
-from my_accountant.ledger.periods import AccountingPeriods, FinancialYear, YearDeviation
+from my_accountant.ledger.periods import AccountingPeriods, FinancialYear, Period, YearDeviation
 from my_accountant.rules.holidays import next_weekday
 from my_accountant.rules.package import Rule, RulePackage
 
@@ -67,6 +67,8 @@ class ActivityKind(StrEnum):
     ANNUAL_MEETING = "ANNUAL_MEETING"
     ANNUAL_REPORT = "ANNUAL_REPORT"
     YEAR_END_CLOSING = "YEAR_END_CLOSING"
+    RECONCILIATION = "RECONCILIATION"
+    """Of the accounts that the business has chosen. No law gives it a day."""
 
     @property
     def label(self) -> str:
@@ -80,6 +82,7 @@ class ActivityKind(StrEnum):
             "ANNUAL_MEETING": "årsstämma",
             "ANNUAL_REPORT": "årsredovisning",
             "YEAR_END_CLOSING": "årsbokslut",
+            "RECONCILIATION": "avstämning",
         }[self]
 
 
@@ -136,7 +139,7 @@ class CalendarActivity:
     period: str
     due_date: date
     rule_id: str | None
-    """None for a custom activity."""
+    """None for a custom activity and for a reconciliation."""
 
 
 def activities(
@@ -145,8 +148,12 @@ def activities(
     rules: RulePackage,
     start: date,
     end: date,
+    reconciled: Sequence[Period] = (),
 ) -> list[CalendarActivity]:
-    """Everything that is due from ``start`` to ``end``, in the order of the days."""
+    """Everything that is due from ``start`` to ``end``, in the order of the days.
+
+    ``reconciled`` is the months that the business has something to reconcile for.
+    """
     if end < start:
         raise ValueError(f"intervallet slutar {end}, före det börjar {start}")
     found = [*_Statutory(profile, rules, start, end).all()]
@@ -154,6 +161,10 @@ def activities(
         if activity.id in set(ActivityKind):
             raise ValueError(f"en egen aktivitet kan inte ha id {activity.id}")
         found += _occurrences(activity, start, end)
+    for month in reconciled:
+        due = _month_start(month.year * 12 + month.month + 1) - _DAY  # The end of the next month.
+        if start <= due <= end:
+            found.append(CalendarActivity(ActivityKind.RECONCILIATION, str(month), due, None))
     return sorted(found, key=lambda a: (a.due_date, a.kind, a.period))
 
 

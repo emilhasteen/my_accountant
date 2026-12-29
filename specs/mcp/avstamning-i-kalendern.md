@@ -1,7 +1,7 @@
 ---
 id: mcp/avstamning-i-kalendern
 titel: Månadens avstämning som aktivitet i kalendern
-status: klar för bygg
+status: byggd
 beroenden: [mcp/avstamning, mcp/kalender, mcp/kalender-alla]
 äger:
   - src/my_accountant/ledger/calendar.py

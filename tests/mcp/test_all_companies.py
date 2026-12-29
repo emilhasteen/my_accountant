@@ -8,6 +8,7 @@ where the spec is silent, is fixed here:
   ``kalendrar`` has ``bolag``, ``raknat_fran`` and ``beraknade_rakenskapsar`` for every company
   with a calendar, also when it has no row. ``utan_kalender`` has ``bolag`` and ``saknas``, a
   list of texts that each begin with the name of the fact, or say why there is no calendar.
+* Of a reconciliation only ``avstamningar`` is shown, such as "2 av 3 klara".
 * Of a case that is linked to an activity only ``nummer`` and ``status`` are shown.
 * ``klarmarkera`` answers as in ``mcp/kalender``, with ``bolag`` in every row and the rows in
   the order of the codes.
@@ -16,6 +17,7 @@ where the spec is silent, is fixed here:
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -29,7 +31,7 @@ from httpx2 import Response
 from mcp.client import Client
 from mcp.client.streamable_http import streamable_http_client
 from mcp.types import Tool
-from pytest_bdd import given, parsers, scenarios, then, when
+from pytest_bdd import given, parsers, scenario, scenarios, then, when
 from sqlalchemy import text
 
 from my_accountant.api import members
@@ -745,3 +747,56 @@ def test_the_tools_say_which_list_the_numbers_are_for(ctx: Ctx) -> None:
     tools = {tool.name: tool.description or "" for tool in ctx.all.tools()}
     assert "tabell" in tools["visa_alla_kalendrar"] and "Bolag" in tools["visa_alla_kalendrar"]
     assert "senast" in tools["klarmarkera"] and "ångra" in tools["klarmarkera"].lower()
+
+
+# --- The reconciliation in the calendar ---
+
+
+@scenario("mcp/avstamning-i-kalendern.feature", "Listan för alla bolag visar inga saldon")
+def test_reconciliation_shows_no_balances() -> None: ...
+
+
+@given(parsers.parse('ett bolag med en avvikelse på "{difference}" för januari'))
+def _(ctx: Ctx, difference: str) -> None:
+    ctx.today("2027-02-10")
+    company = ctx.onboarded("A")
+    company.claude.change(
+        "satt_avstamningskonto",
+        typ="bank",
+        namn="Sparkontot",
+        konton=["1940"],
+        intervall="månad",
+        fran=START,
+    )
+    for source, balance in (("bank", difference), ("bokföring", "0,00")):
+        company.claude.change(
+            "lagg_in_kontoutdrag",
+            konto="1940",
+            kalla=source,
+            fran=START,
+            till="2027-01-31",
+            ingaende=balance,
+            utgaende=balance,
+            rader=[],
+            valuta="SEK",
+            filnamn="fil.pdf",
+        )
+    [found] = company.claude.use("visa_avstamning", period="2027-01")["rader"]
+    assert found["avvikelse"] == difference
+
+
+@when("kalendern för alla bolag visas")
+def _(ctx: Ctx) -> None:
+    ctx.answer = ctx.show()
+
+
+@then("visas hur många avstämningar som är klara men inget belopp och inget konto")
+def _(ctx: Ctx) -> None:
+    [row] = [
+        r for r in ctx.answer["rader"] if (r["aktivitet"], r["period"]) == ("avstämning", "2027-01")
+    ]
+    assert row["avstamningar"] == "0 av 1 klara"
+    marked = ctx.mark(row)
+    for answer in (ctx.answer, marked):
+        said = json.dumps(answer, ensure_ascii=False)
+        assert not [word for word in ("1 250", "1940", "Sparkontot", "aterstar") if word in said]

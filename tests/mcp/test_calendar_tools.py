@@ -1,5 +1,7 @@
 """Acceptance tests for the calendar of a company, bound to specs/mcp/kalender.feature.
 
+The reconciliation in it is bound to specs/mcp/avstamning-i-kalendern.feature.
+
 Everything goes through the MCP server, as when Claude uses it. The time comes from the
 dependency ``calendar_tools.now``, which the tests replace.
 
@@ -20,11 +22,16 @@ spec is silent, is fixed here:
   and ``kommande``, the next days, at most three.
 * ``satt_egen_dag`` and ``koppla_arende`` answer the row, without ``nummer``.
 * An activity is pointed out by the name that the calendar shows. Names are unique in a company.
+* "avstämning" is one row for each month. ``avstamningar`` says how many of its accounts are
+  approved, such as "2 av 3 klara". In the company's own calendar ``aterstar`` has ``namn``,
+  ``konton`` and ``status`` for the others. The last approval is the mark, ``klar``.
+* VAT has ``ej_avstamda``, the months that have ended and are not approved, if there are any.
 * What is refused has a code in ``errors``. What does not exist is ``NOT_FOUND``.
 """
 
 from __future__ import annotations
 
+from calendar import monthrange
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -34,7 +41,7 @@ from uuid import UUID
 import pytest
 from conftest import AUDITOR, EMIL, Claude, Database, Login, Server, ToolFailed, running
 from mcp.types import Tool
-from pytest_bdd import given, parsers, scenarios, then, when
+from pytest_bdd import given, parsers, scenario, scenarios, then, when
 
 from my_accountant.api.access import Role
 from my_accountant.db.copy import LedgerCopy, Snapshot
@@ -44,6 +51,7 @@ from my_accountant.ledger.periods import FinancialYear, YearDeviation
 from my_accountant.mcp import calendar_tools
 
 scenarios("mcp/kalender.feature")
+RECONCILIATION = "mcp/avstamning-i-kalendern.feature"
 
 TOOLS = {
     "visa_kalender",
@@ -146,6 +154,44 @@ class Company:
     def days(self, activity: str, till: str = "2027-12-31") -> list[str]:
         rows = self.rows(fran=START, till=till)
         return sorted(row["sista_dag"] for row in rows if row["aktivitet"] == activity)
+
+    def reconciles(self, *accounts: str, start: str = START, interval: str = "månad") -> None:
+        for account in accounts:
+            self.claude.change(
+                "satt_avstamningskonto",
+                typ="bank",
+                namn=f"Bank {account}",
+                konton=[account],
+                intervall=interval,
+                fran=start,
+            )
+
+    def read_in(self, account: str, source: str, month: str = "2027-01", at: str = "0,00") -> None:
+        """A month when nothing happened, with a balance."""
+        last = monthrange(int(month[:4]), int(month[5:]))[1]
+        self.claude.change(
+            "lagg_in_kontoutdrag",
+            konto=account,
+            kalla=source,
+            fran=f"{month}-01",
+            till=f"{month}-{last}",
+            ingaende=at,
+            utgaende=at,
+            rader=[],
+            valuta="SEK",
+            filnamn="fil.pdf",
+        )
+
+    def reconciliation(self, account: str, month: str = "2027-01") -> Row:
+        found = self.claude.use("visa_avstamning", period=month, konto=account)["rader"]
+        return found[0]
+
+    def approve(self, account: str, month: str = "2027-01", approved: bool = True) -> None:
+        if approved:
+            self.read_in(account, "bank", month)
+            self.read_in(account, "bokföring", month)
+        code = self.reconciliation(account, month)["kod"]
+        self.claude.change("godkann_avstamning", period=month, koder=[code], godkand=approved)
 
     def fetch_years(self, *years: FinancialYear) -> None:
         snapshot = Snapshot(years, None, (), datetime(2027, 1, 1, tzinfo=UTC), False)
@@ -329,9 +375,10 @@ def _(ctx: Ctx, day: str) -> None:
 
 @when("kalendern visas")
 def _(ctx: Ctx) -> None:
-    with pytest.raises(ToolFailed) as caught:
-        ctx.a.show()
-    ctx.failure = caught.value
+    try:
+        ctx.shown = ctx.a.rows()
+    except ToolFailed as failure:
+        ctx.failure = failure
 
 
 @when(parsers.parse('tenant B visar sin kalender den "{day}"'))
@@ -935,3 +982,389 @@ def test_the_time_is_that_of_sweden(a: Company, server: Server) -> None:
     late = datetime(2027, 5, 12, 22, 30, tzinfo=UTC)
     server.app.dependency_overrides[calendar_tools.now] = lambda: late
     assert a.show()["idag"] == str(late.date() + timedelta(days=1))
+
+
+# --- The reconciliation in the calendar ---
+
+
+# The list of all companies is bound in test_all_companies.py.
+
+
+@scenario(RECONCILIATION, "Avstämningen återkommer varje månad")
+def test_reconciliation_recurs() -> None: ...
+
+
+@scenario(RECONCILIATION, "Månaden ska vara avstämd sista dagen i nästa månad")
+def test_reconciliation_due_day() -> None: ...
+
+
+@scenario(RECONCILIATION, "Aktiviteten blir klar när allt är godkänt")
+def test_reconciliation_done_when_approved() -> None: ...
+
+
+@scenario(RECONCILIATION, "Aktiviteten öppnas igen när ett underlag ändras")
+def test_reconciliation_opens_again() -> None: ...
+
+
+@scenario(RECONCILIATION, "Ett bolag utan avstämningskonton har ingen avstämning")
+def test_reconciliation_no_accounts() -> None: ...
+
+
+@scenario(RECONCILIATION, "Kalendern säger inte emot ett godkännande")
+def test_reconciliation_approval_is_not_contradicted() -> None: ...
+
+
+@scenario(RECONCILIATION, "Avstämningen klarmarkeras trots att något saknas")
+def test_reconciliation_marked_anyway() -> None: ...
+
+
+@scenario(RECONCILIATION, "Momsen visar vilka månader som inte är avstämda")
+def test_reconciliation_vat_shows_months() -> None: ...
+
+
+@given(parsers.parse('ett bolag som stämmer av 1930 varje månad från "{start}"'))
+def _(ctx: Ctx, start: str) -> None:
+    ctx.a.reconciles("1930", start=start)
+
+
+@given("ett bolag utan avstämningskonton")
+def _(ctx: Ctx) -> None:
+    assert ctx.a.claude.use("visa_avstamningskonton")["konton"] == []
+
+
+@given("att två av tre avstämningar för januari är godkända")
+def _(ctx: Ctx) -> None:
+    ctx.a.today("2027-02-10")
+    ctx.a.reconciles("1930", "1940", "1950")
+    ctx.a.approve("1930")
+    ctx.a.approve("1940")
+    row = ctx.a.row("avstämning", "2027-01")
+    assert (row["status"], row["avstamningar"]) == ("kommande", "2 av 3 klara")
+
+
+@given('att "avstämning" för "2027-01" är klar')
+def _(ctx: Ctx) -> None:
+    ctx.a.today("2027-02-10")
+    ctx.a.reconciles("1930")
+    ctx.a.approve("1930")
+    assert ctx.a.row("avstämning", "2027-01")["status"] == "klar"
+
+
+@given("ett bolag med kvartalsmoms där bara januari är avstämd")
+def _(ctx: Ctx) -> None:
+    ctx.a.today("2027-04-10")
+    ctx.a.reconciles("1930")
+    ctx.a.approve("1930")
+
+
+@when(parsers.parse('kalendern för "{start}" till "{end}" visas'))
+def _(ctx: Ctx, start: str, end: str) -> None:
+    ctx.shown = ctx.a.rows(fran=start, till=end)
+
+
+@when(parsers.parse('aktiviteten "{activity}" för "{period}" beräknas'))
+def _(ctx: Ctx, activity: str, period: str) -> None:
+    ctx.shown = [ctx.a.row(activity, period)]
+
+
+@when("Emil godkänner den tredje")
+def _(ctx: Ctx) -> None:
+    ctx.a.approve("1950")
+
+
+@when("ett nytt kontoutdrag för januari läses in")
+def _(ctx: Ctx) -> None:
+    ctx.a.read_in("1930", "bank", at="100,00")
+
+
+@when("klarmarkeringen av den ångras i kalendern")
+def _(ctx: Ctx) -> None:
+    with pytest.raises(ToolFailed) as caught:
+        ctx.a.mark(ctx.a.row("avstämning", "2027-01"), done=False)
+    ctx.failure = caught.value
+
+
+@when('"avstämning" för "2027-01" klarmarkeras i kalendern')
+def _(ctx: Ctx) -> None:
+    ctx.answer = ctx.a.mark(ctx.a.row("avstämning", "2027-01"))
+
+
+@then('finns en "avstämning" för "2027-01", "2027-02" och "2027-03"')
+def _(ctx: Ctx) -> None:
+    found = [row["period"] for row in ctx.shown if row["aktivitet"] == "avstämning"]
+    assert found == ["2027-01", "2027-02", "2027-03"]
+
+
+@then(parsers.parse('är sista dagen "{day}"'))
+def _(ctx: Ctx, day: str) -> None:
+    [row] = ctx.shown
+    assert (row["sista_dag"], row["regel"]) == (day, None)
+
+
+@then('är "avstämning" för "2027-01" klar')
+def _(ctx: Ctx) -> None:
+    row = ctx.a.row("avstämning", "2027-01")
+    assert (row["status"], row["avstamningar"]) == ("klar", "3 av 3 klara")
+    assert row["klar"]["vem"] == EMIL
+    assert "aterstar" not in row
+
+
+@then('är "avstämning" för "2027-01" inte klar')
+def _(ctx: Ctx) -> None:
+    row = ctx.a.row("avstämning", "2027-01")
+    assert (row["status"], row["avstamningar"]) == ("kommande", "0 av 1 klara")
+    assert row["aterstar"] == [
+        {"namn": "Bank 1930", "konton": ["1930"], "status": "ändrad efter godkännandet"}
+    ]
+    assert "klar" not in row
+
+
+@then('saknas "avstämning"')
+def _(ctx: Ctx) -> None:
+    assert ctx.shown
+    assert "avstämning" not in {row["aktivitet"] for row in ctx.shown}
+
+
+@then(parsers.parse('nekas det med felet "{code}" och den är fortfarande klar'))
+def _(ctx: Ctx, code: str) -> None:
+    assert ctx.failure is not None
+    [error] = ctx.failure.problem["errors"]
+    assert error["code"] == code
+    assert "godkann_avstamning" in error["message"]
+    assert ctx.a.row("avstämning", "2027-01")["status"] == "klar"
+
+
+@then(parsers.parse('är den klar och svaret säger "{count}" och vilket konto som återstår'))
+def _(ctx: Ctx, count: str) -> None:
+    [row] = ctx.answer["andrade"]
+    assert (row["status"], row["avstamningar"]) == ("klar", count)
+    assert [each["konton"] for each in row["aterstar"]] == [["1950"]]
+
+
+@then(parsers.parse('visar momsen för "{period}" att "{first}" och "{second}" inte är avstämda'))
+def _(ctx: Ctx, period: str, first: str, second: str) -> None:
+    [vat] = [row for row in ctx.shown if key(row) == ("moms", period)]
+    assert vat["ej_avstamda"] == [first, second]
+
+
+def test_an_approval_that_is_taken_back_opens_the_month(a: Company) -> None:
+    a.reconciles("1930")
+    a.approve("1930")
+    a.approve("1930", approved=False)
+    row = a.row("avstämning", "2027-01")
+    assert (row["status"], row["avstamningar"]) == ("försenad", "0 av 1 klara")
+    assert row["aterstar"][0]["status"] == "stämmer"
+
+
+def test_a_mark_of_a_person_stays_until_it_is_taken_away(a: Company) -> None:
+    a.reconciles("1930")
+    a.mark(a.row("avstämning", "2027-01"))
+    a.read_in("1930", "bank", at="100,00")
+    row = a.row("avstämning", "2027-01")
+    assert (row["status"], row["avstamningar"]) == ("klar", "0 av 1 klara")
+    assert "2027-01" in a.row("moms", "2027-Q1")["ej_avstamda"]
+    [row] = a.mark(row, done=False)["andrade"]
+    assert row["status"] == "försenad"
+
+
+def test_a_quarterly_account_belongs_to_the_last_month_of_the_quarter(a: Company) -> None:
+    a.reconciles("1930")
+    a.reconciles("1940", interval="kvartal")
+    counts = {
+        row["period"]: row["avstamningar"]
+        for row in a.rows(fran=START, till="2027-08-31")
+        if row["aktivitet"] == "avstämning"
+    }
+    assert counts == {
+        f"2027-0{month}": f"0 av {2 if month in (3, 6) else 1} klara" for month in range(1, 8)
+    }
+
+
+def test_the_other_activities_are_the_same_with_a_reconciliation(a: Company) -> None:
+    a.know(fact("arbetsgivare", True))
+    a.add()
+    before = a.rows(fran=START, till="2028-12-31")
+    a.reconciles("1930", start="2027-06-01")
+    a.today("2027-05-10")
+    after = [
+        row for row in a.rows(fran=START, till="2028-12-31") if row["aktivitet"] != "avstämning"
+    ]
+    assert [row | {"nummer": 0} for row in after] == [row | {"nummer": 0} for row in before]
+
+
+def test_the_reconciliation_ends_with_its_accounts(a: Company) -> None:
+    a.reconciles("1930")
+    for attempt in (
+        lambda: a.end("avstämning", "2027-06-01"),
+        lambda: a.edit("avstämning", "2027-06-01", namn="Bank"),
+    ):
+        with pytest.raises(ToolFailed) as caught:
+            attempt()
+        [error] = caught.value.problem["errors"]
+        assert error["code"] == "STATUTORY_ACTIVITY"
+        assert "satt_avstamningskonto" in error["message"]
+    a.claude.change(
+        "satt_avstamningskonto",
+        typ="bank",
+        namn="Bank 1930",
+        konton=["1930"],
+        intervall="månad",
+        fran=START,
+        till="2027-02-28",
+    )
+    assert a.days("avstämning") == ["2027-02-28", "2027-03-31"]
+
+
+def test_a_reconciliation_has_own_days_and_cases(a: Company) -> None:
+    a.reconciles("1930")
+    a.cases()
+    a.link(1, "avstämning", "2027-04")
+    row = a.own_day("2027-05-08", "avstämning", "2027-04")
+    assert (row["status"], row["ordinarie_dag"]) == ("försenad", "2027-05-31")
+    assert [case["nummer"] for case in row["arenden"]] == [1]
+
+
+def test_vat_only_mentions_months_that_have_ended(a: Company) -> None:
+    a.reconciles("1930")  # It is the 10th of May.
+    assert a.row("moms", "2027-Q2")["ej_avstamda"] == ["2027-04"]
+    assert "ej_avstamda" not in a.row("moms", "2027-Q3")
+
+
+def test_the_subledgers_need_the_accounting_method_only_when_they_begin(server: Server) -> None:
+    company = new_company(server)
+    company.today("2027-05-10")
+    late = fact("bokforingsmetod", "kontantmetoden", "2027-03-01")
+    known = {name: value for name, value in FACTS.items() if name != "bokforingsmetod"}
+    company.know(*(fact(name, value) for name, value in known.items()), late)
+    company.reconciles("1930")
+    company.claude.change(
+        "satt_avstamningskonto",
+        typ="kundreskontra",
+        namn="Kunder",
+        konton=["1510"],
+        intervall="månad",
+        fran="2027-03-01",
+    )
+    # With the cash method only at the end of the year.
+    assert company.row("avstämning", "2027-01")["avstamningar"] == "0 av 1 klara"
+    assert company.row("avstämning", "2027-12")["avstamningar"] == "0 av 2 klara"
+    company.approve("1930")
+    assert company.row("avstämning", "2027-01")["status"] == "klar"
+
+
+def test_a_subledger_without_a_method_is_refused_and_the_calendar_is_left(server: Server) -> None:
+    company = new_company(server)
+    company.today("2027-05-10")
+    late = fact("bokforingsmetod", "faktureringsmetoden", "2027-03-01")
+    known = {name: value for name, value in FACTS.items() if name != "bokforingsmetod"}
+    company.know(*(fact(name, value) for name, value in known.items()), late)
+    with pytest.raises(ToolFailed) as caught:
+        company.claude.change(
+            "satt_avstamningskonto",
+            typ="kundreskontra",
+            namn="Kunder",
+            konton=["1510"],
+            intervall="månad",
+            fran=START,
+        )
+    assert codes(caught.value) == ["INCOMPLETE_PROFILE"]
+    assert "bokforingsmetod" in str(caught.value)
+    assert company.rows()
+
+
+def test_nothing_is_reconciled_before_the_first_financial_year(a: Company) -> None:
+    a.reconciles("1930")
+    a.reconciles("1940", interval="år")
+    first = FinancialYear(
+        date(2027, 3, 1), date(2027, 12, 31), CompanyForm.AB, YearDeviation.STARTED
+    )
+    a.fetch_years(first)
+    assert a.days("avstämning", "2027-05-31") == ["2027-04-30", "2027-05-31"]
+    assert a.claude.use("visa_avstamning", period="2027-01")["rader"] == []
+    assert a.claude.use("visa_avstamning")["period"] == "2027-03"
+    a.today("2028-01-10")
+    december = a.claude.use("visa_avstamning", period="2027-12")["rader"]
+    assert [(row["konton"], row["fran"]) for row in december] == [
+        (["1930"], "2027-12-01"),
+        (["1940"], "2027-03-01"),
+    ]
+    assert a.row("avstämning", "2027-12")["avstamningar"] == "0 av 2 klara"
+
+
+def test_the_first_and_last_reconciliations_follow_the_days_of_the_company(a: Company) -> None:
+    a.reconciles("1930")
+    a.reconciles("1940", interval="kvartal")
+    only = FinancialYear(
+        date(2027, 2, 15), date(2027, 12, 31), CompanyForm.AB, YearDeviation.STARTED
+    )
+    a.fetch_years(only)
+    a.today("2027-12-10")
+    shown = {
+        month: [
+            (row["konton"][0], row["fran"], row["per"])
+            for row in a.claude.use("visa_avstamning", period=month)["rader"]
+        ]
+        for month in ("2027-01", "2027-02", "2027-03")
+    }
+    assert shown == {
+        "2027-01": [],
+        "2027-02": [("1930", "2027-02-15", "2027-02-28")],
+        "2027-03": [("1930", "2027-03-01", "2027-03-31"), ("1940", "2027-02-15", "2027-03-31")],
+    }
+
+
+def test_a_company_that_ceases_within_a_quarter_has_a_last_reconciliation(a: Company) -> None:
+    a.reconciles("1940", interval="kvartal")
+    a.fetch_years(
+        FinancialYear(date(2027, 1, 1), date(2027, 2, 28), CompanyForm.AB, YearDeviation.CEASED)
+    )
+    assert a.days("avstämning") == ["2027-03-31"]
+    [last] = a.claude.use("visa_avstamning")["rader"]
+    assert (last["fran"], last["per"]) == (START, "2027-02-28")
+    a.read_in("1940", "bank")
+    a.read_in("1940", "bokföring")
+    a.approve("1940", "2027-02")
+    assert a.row("avstämning", "2027-02")["status"] == "klar"
+
+
+def test_an_activity_added_by_mistake_does_not_stop_the_others(a: Company) -> None:
+    a.add("Misstaget")
+    a.end("Misstaget", START)
+    a.add("En annan")
+    assert a.edit("En annan", "2027-06-01", namn="Den andra")["aktivitet"] == "Den andra"
+    with pytest.raises(ToolFailed) as caught:
+        a.end("moms", "2027-06-01")
+    assert codes(caught.value) == ["STATUTORY_ACTIVITY"]
+
+
+def test_nothing_is_reconciled_after_the_company_has_ceased(a: Company) -> None:
+    a.reconciles("1930")
+    a.reconciles("1940", interval="år")
+    last = FinancialYear(date(2027, 1, 1), date(2027, 3, 31), CompanyForm.AB, YearDeviation.CEASED)
+    a.fetch_years(last)
+    assert a.days("avstämning") == ["2027-02-28", "2027-03-31", "2027-04-30"]
+    assert a.row("avstämning", "2027-03")["avstamningar"] == "0 av 2 klara"
+    assert a.claude.use("visa_avstamning", period="2027-04")["rader"] == []
+
+
+def test_an_activity_that_already_had_the_name_can_be_renamed(a: Company) -> None:
+    a.add()
+    with a.server.db.owner.begin() as conn:
+        conn.exec_driver_sql(
+            "UPDATE calendar_activities SET name = 'Avstämning' WHERE tenant_id = %s", (a.tenant,)
+        )
+    a.reconciles("1930")
+    assert a.own_day("2027-05-08", "avstämning", "2027-04")["avstamningar"] == "0 av 1 klara"
+    assert (
+        a.edit("avstämning", "2027-06-01", namn="Vår avstämning")["aktivitet"] == "Vår avstämning"
+    )
+    assert a.days("Vår avstämning")
+    with pytest.raises(ToolFailed) as caught:
+        a.end("avstämning", "2027-06-01")
+    assert codes(caught.value) == ["STATUTORY_ACTIVITY"]
+
+
+def test_the_tools_say_how_the_reconciliation_is_shown(a: Company) -> None:
+    tools = {tool.name: tool.description or "" for tool in a.claude.tools()}
+    assert "avstamningar" in tools["visa_kalender"] and "ej_avstamda" in tools["visa_kalender"]
+    assert "aterstar" in tools["klarmarkera"]
