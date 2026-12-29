@@ -12,7 +12,7 @@ Egenskap: Avstämningar görs via Claude
   Scenario: Ett felläst belopp sparas inte
     Givet ett kontoutdrag där Claude har läst en rad som "-1 520,00" i stället för "-1 250,00"
     När kontoutdraget läggs in
-    Så nekas det med felet "DOES_NOT_ADD_UP" och skillnaden "-270,00"
+    Så nekas det med felet "DOES_NOT_ADD_UP" och skillnaden "270,00"
     Och inget är sparat
 
   Scenario: Avvikelsen blir ett ärende
@@ -33,3 +33,8 @@ Egenskap: Avstämningar görs via Claude
   Scenario: Samma anrop två gånger ger ett utdrag
     När samma kontoutdrag läggs in två gånger med samma anrop_id
     Så finns en enda version av det
+
+  Scenario: Ett konto i utländsk valuta avvisas
+    Givet ett kontoutdrag i "EUR"
+    När kontoutdraget läggs in
+    Så nekas det med felet "FOREIGN_CURRENCY"

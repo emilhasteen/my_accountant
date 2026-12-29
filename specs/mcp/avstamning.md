@@ -41,15 +41,18 @@ inte visas raderna som skiljer, och Emil förklarar eller gör ett ärende av de
   till?)`: vad bolaget stämmer av. Typ är `bank`, `kundreskontra` eller
   `leverantörsreskontra`. Claude frågar vilka konton som gäller och antar inget. Vanliga
   konton är 1930, 1940, 1510 och 2440, men bolagets egna gäller.
-- `lagg_in_kontoutdrag(konto, kalla, fran, till, ingaende, utgaende, rader, filnamn)`:
-  `kalla` är `bank` eller `bokföring` (huvudboken för kontot).
+- `lagg_in_kontoutdrag(konto, kalla, fran, till, ingaende, utgaende, rader, valuta, filnamn)`:
+  `kalla` är `bank` eller `bokföring` (huvudboken för kontot). Annan valuta än SEK avvisas
+  (`FOREIGN_CURRENCY`).
 - `lagg_in_reskontra(typ, per_datum, summa, rader, filnamn)`.
 - `visa_avstamning(period?)`: en rad per konto med bankens eller reskontrans saldo,
   bokföringens saldo, avvikelse och status, och vad som saknas. Utan period visas den äldsta
   som inte är klar. Med ett konto visas de omatchade raderna.
-- `para_ihop(konto, period, rader)`: rader på banken som hör ihop med bokförda rader.
-- `forklara_avvikelse(konto, period, text, arende?)`.
-- `godkann_avstamning(period, konton?, godkand)`: Claude anropar det först när Emil har
+- `para_ihop(konto, period, rader, ihop)`: rader på banken som hör ihop med bokförda rader.
+  `ihop = false` tar isär dem.
+- `forklara_avvikelse(konto, period, kod, text, arende?)`. Koden följer med
+  `visa_avstamning` och gäller siffrorna som visades.
+- `godkann_avstamning(period, koder, godkand)`: Claude anropar det först när Emil har
   sett avstämningen och sagt ja. `godkand = false` tar tillbaka.
 - Skrivande verktyg har `anrop_id`. Inget verktyg tar tenant-id.
 
