@@ -554,6 +554,16 @@ def test_an_account_that_cannot_be_reconciled_is_refused(a: Company) -> None:
     assert len(a.accounts()) == 3
 
 
+def test_an_earlier_period_can_be_added_afterwards(a: Company) -> None:
+    a.set("bank", "1940", fran="2027-02-01")
+    a.set("kundreskontra", "1510", till="2026-12-31")
+    a.set("kundreskontra", "1510", fran="2027-02-01")
+    for kind, account in (("bank", "1940"), ("kundreskontra", "1510")):
+        added = a.set(kind, account, namn="Tidigare", till="2027-01-31")["konto"]
+        assert (added["fran"], added["till"]) == (START, "2027-01-31")
+    assert len(a.show()["rader"]) == 4
+
+
 def test_a_subledger_can_have_several_accounts(server: Server) -> None:
     company = new_company(server)
     company.set("leverantörsreskontra", "2440", "2441")
