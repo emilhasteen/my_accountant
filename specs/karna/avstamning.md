@@ -62,7 +62,7 @@ och utan I/O. Ingen LLM räknar.
     `only_in_book` och `opening_difference`.
 - `reconcile_subledger(subledger, book_balance) -> SubledgerReconciliation`: summan mot
   kontonas saldo tillsammans, med tecknet vänt för leverantörsskulder.
-- `due_accounts(accounts, periods, method) -> ...`: vad som ska stämmas av för en månad.
+- `due_accounts(accounts, month, financial_years, method) -> list[ReconciliationAccount]`: vad som ska stämmas av för en månad.
   Kvartal och år hör till den sista månaden i kvartalet respektive räkenskapsåret.
 - Saldot i bokföringen är alltid ingående balans plus periodens rader. Saknas ingående
   balans blir det felet `OPENING_BALANCE_MISSING`, aldrig noll.
