@@ -14,6 +14,9 @@ beroenden: [minne/foretagsprofil, mcp/onboarding, drift/server]
   - tests/mcp/test_onboarding_tools.py
   - tests/regelverk/test_foretagsprofil.py
   - tests/drift/test_number.py
+  - tests/mcp/test_new_company.py
+  - tests/mcp/test_all_companies.py
+  - tests/mcp/test_calendar_tools.py
 kontext:
   - docs/adr/0007-minne-per-tenant.md
   - docs/adr/0019-uppgifter-nar-bolaget-skapas.md
