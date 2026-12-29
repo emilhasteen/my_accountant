@@ -80,3 +80,8 @@ Egenskap: Godkända verifikationer lämnar appen som en SIE-fil
     När Emil exporterar en SIE-fil
     Så är texten i filen högst 100 tecken
     Och slutar den med hela referensen
+
+  Scenario: Svaret visar hur gamla uppgifterna från Fortnox är
+    Givet en kopia som hämtades "2026-12-20"
+    När Emil exporterar en SIE-fil "2026-12-29"
+    Så säger svaret att låsta perioder är kända till och med hämtningen "2026-12-20"
