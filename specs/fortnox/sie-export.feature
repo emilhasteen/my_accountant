@@ -68,3 +68,16 @@ Egenskap: Godkända verifikationer lämnar appen som en SIE-fil
     När Emil exporterar en SIE-fil
     Så saknas verifikationen i filen
     Och säger svaret att perioden är låst
+
+  # Prov i ett testbolag: filer med hakparenteser stoppades av Fortnox.
+  Scenario: Hakparenteser blir vanliga parenteser
+    Givet en godkänd verifikation med texten "Porto [januari]"
+    När Emil exporterar en SIE-fil
+    Så börjar texten i filen med "Porto (januari)"
+    Och finns inga hakparenteser i filen
+
+  Scenario: En lång text kortas men referensen är hel
+    Givet en godkänd verifikation med en text på 300 tecken
+    När Emil exporterar en SIE-fil
+    Så är texten i filen högst 100 tecken
+    Och slutar den med hela referensen

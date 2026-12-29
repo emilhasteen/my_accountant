@@ -52,8 +52,10 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 - Emil får en länk från Claude. Den öppnas i webbläsaren, kräver inloggning och rollen
   ansvarig i bolaget, och slutar gälla efter 15 minuter. Filen skickas aldrig som text i
   chatten, där teckentabellen kan gå förlorad.
-- Verifikationens text i filen har en kort referens som är unik i bolaget. Hämtningen
-  känner igen den och anropar `Outbox.confirm` med numret från Fortnox.
+- Verifikationens text i filen slutar med en kort referens i vanliga parenteser, unik i
+  bolaget. Hakparenteser används aldrig i filen: `[` och `]` blir `(` och `)`. Texten är
+  högst 100 tecken med referensen, och det är beskrivningen som kortas. Hämtningen känner
+  igen referensen och anropar `Outbox.confirm` med numret från Fortnox.
 - En export sparas: vilka verifikationer, vem och när. Samma export kan hämtas igen och är
   då samma fil, byte för byte. En verifikation som redan är exporterad följer inte med i
   nästa fil om Emil inte ber om det.
@@ -63,6 +65,9 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 - Svaret påminner om att en import i Fortnox bara går att ångra tills något annat har
   bokförts i serie A.
 - Finns samma referens två gånger i Fortnox får Emil veta det. Appen rättar inget.
+- Appen räknar inte med att Fortnox stoppar något: en fil som läses in två gånger gav ingen
+  varning i testbolaget, och felmeddelandena från Fortnox säger inte vad som är fel.
+  Låsta perioder, balans och konton kontrolleras därför innan filen skapas.
 - Svaret räknar upp verifikationerna, summan och de underlag Emil ska bifoga i Fortnox.
 
 ## Utanför
@@ -70,9 +75,16 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 - Att läsa SIE-filer och jämföra dem med Fortnox (`fortnox/sie-avstamning`).
 - Att exportera hela bokföringen till revisorn. Den filen tar Emil ut ur Fortnox.
 
+## Prov i ett testbolag i Fortnox (2026-12-29)
+
+- SIE typ 4I med serie A och tomt nummer går in, och Fortnox sätter nästa nummer i serien.
+- Å, ä, ö, é, öresbelopp, flera verifikationer i samma fil och kontonamn som skiljer sig
+  från Fortnox går in.
+- De två filer som stoppades hade hakparenteser i texten. Samma innehåll med vanliga
+  parenteser gick in.
+- Samma fil två gånger går in båda gångerna.
+
 ## Öppna frågor
 
-1. Vad händer när Emil läser in testfilerna i ett testbolag i Fortnox? Tas typ 4I emot,
-   sätter Fortnox numret i serie A när det saknas i filen, kommer hela texten med
-   referensen med, vad händer när samma fil läses in igen, och vad händer med en
-   verifikation i en låst period?
+1. Att bekräfta med en ny SIE-export ur testbolaget: att texten med referensen är hel, att
+   dubbel inläsning ger två verifikationer, och om en verifikation i en låst period gick in.
