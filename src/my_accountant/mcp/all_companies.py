@@ -37,6 +37,7 @@ from my_accountant.mcp.calendar_tools import (
     CompanyCalendar,
     MarkBody,
     Refusal,
+    Row,
     Status,
     View,
     ViewQuery,
@@ -44,12 +45,15 @@ from my_accountant.mcp.calendar_tools import (
     shown_row,
 )
 from my_accountant.mcp.server import READS, WRITES, CallId, call_all_companies
+from my_accountant.rules.package import RuleError
 
 _SWEDEN = ZoneInfo("Europe/Stockholm")
+_PARTLY = "Rader i andra bolag kan ha ändrats: visa listan igen"
 
 INSTRUCTIONS = """\
 Den här anslutningen, "Alla bolag", visar kalendern för alla bolag där användaren har en roll. \
-Den når ingen bokföring, inga ärenden och inga uppgifter om bolagen.
+Den når ingen bokföring och inga uppgifter om bolagen. Av ett ärende som är kopplat till en \
+aktivitet visas bara nummer och status.
 
 Den kan vara på samtidigt som ett bolags egen anslutning. Bokföring och ärenden gäller alltid \
 bolaget vars egen anslutning är på, även när rader för andra bolag nyss har visats. Gäller \
@@ -145,10 +149,8 @@ class _Companies:
                 calendar = CompanyCalendar(conn, self.now)
                 try:
                     views.append((company.name, calendar.view(start, end)))
-                except CalendarRefused as err:
-                    if not _is_incomplete(err):
-                        raise
-                    missing = [error.message for error in err.errors]
+                except (CalendarRefused, RuleError) as err:
+                    missing = _why_missing(err)
                     without.append({"bolag": company.name, "saknas": missing})
         rows = sorted(
             ((name, row) for name, view in views for row in view.rows),
@@ -157,8 +159,7 @@ class _Companies:
         return {
             "idag": self.now.astimezone(_SWEDEN).date(),
             "rader": [
-                {"nummer": number, "bolag": name} | shown_row(row)
-                for number, (name, row) in enumerate(rows, 1)
+                {"nummer": number} | _shown(name, row) for number, (name, row) in enumerate(rows, 1)
             ],
             "kalendrar": [
                 {
@@ -200,16 +201,18 @@ class _Companies:
     def _by_company(self, codes: Sequence[str], attempt: Attempt) -> dict[UUID, list[str]]:
         """Which company each code belongs to, if all of them can be marked."""
         owners: dict[str, list[_Company]] = {code: [] for code in codes}
+        outcome = "Inget är ändrat"
         for tenant_id in self.tenant_ids():
             with self.session(tenant_id, read_only=True) as (conn, company):
                 if company is None:
                     continue
-                attempt.saved_answer(conn)  # refuses a key that was used for something else
+                # This also refuses a key that was used for something else.
+                if attempt.saved_answer(conn) is not None:
+                    outcome = _PARTLY
                 try:
                     rows = CompanyCalendar(conn, self.now).rows()
-                except CalendarRefused as err:
-                    if not _is_incomplete(err):
-                        raise
+                except (CalendarRefused, RuleError) as err:
+                    _why_missing(err)
                     continue
                 for row in rows:
                     if row.code in owners:
@@ -222,11 +225,11 @@ class _Companies:
             if len(found) != 1
         ]
         if problems:
-            raise CalendarRefused(*problems)
+            raise CalendarRefused(*problems, hint=f". {outcome}")
         companies = [found[0] for found in owners.values()]
         readable = sorted({c.name for c in companies if c.role is not Role.MANAGER})
         if readable:
-            raise _read_only(", ".join(readable), "Inget är ändrat")
+            raise _read_only(", ".join(readable), outcome)
         by_company: dict[UUID, list[str]] = {}
         for code, company in zip(owners, companies, strict=True):
             by_company.setdefault(company.tenant_id, []).append(code)
@@ -239,22 +242,40 @@ class _Companies:
             if company is None or company.role is not Role.MANAGER:
                 # The role was taken away after every row was tried.
                 name = company.name if company else "ett av bolagen"
-                raise _read_only(name, "Rader i andra bolag kan ha ändrats: visa listan igen")
+                raise _read_only(name, _PARTLY)
             saved = attempt.saved_answer(conn)
             if saved is not None:
                 return json.loads(bytes(saved.body))
-            changed, unchanged = CompanyCalendar(conn, self.now).mark(codes, done, self.subject)
+            try:
+                changed, unchanged = CompanyCalendar(conn, self.now).mark(codes, done, self.subject)
+            except CalendarRefused as err:  # A row went away after every row was tried.
+                raise CalendarRefused(*err.errors, hint=f". {_PARTLY}") from None
             answer = {
-                "andrade": [{"bolag": company.name} | shown_row(row) for row in changed],
-                "oforandrade": [{"bolag": company.name} | shown_row(row) for row in unchanged],
+                "andrade": [_shown(company.name, row) for row in changed],
+                "oforandrade": [_shown(company.name, row) for row in unchanged],
             }
             response = JSONResponse(jsonable_encoder(answer))
             attempt.save(conn, response)
             return json.loads(bytes(response.body))
 
 
-def _is_incomplete(refused: CalendarRefused) -> bool:
-    return all(error.code == CalendarProblem.INCOMPLETE_PROFILE for error in refused.errors)
+def _why_missing(refused: CalendarRefused | RuleError) -> list[str]:
+    """Why a company has no calendar. What is wrong with the question is raised again."""
+    if isinstance(refused, RuleError):
+        return [str(refused)]
+    if any(error.code != CalendarProblem.INCOMPLETE_PROFILE for error in refused.errors):
+        raise refused
+    return [error.message for error in refused.errors]
+
+
+def _shown(company: str, row: Row) -> dict[str, Any]:
+    """A row as in the company's own calendar, but what its cases are about stays there."""
+    shown = {"bolag": company} | shown_row(row)
+    if row.cases:
+        shown["arenden"] = [
+            {"nummer": case.number, "status": case.status.label} for case in row.cases
+        ]
+    return shown
 
 
 def _read_only(names: str, outcome: str) -> ApiError:
