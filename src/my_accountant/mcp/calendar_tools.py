@@ -40,10 +40,20 @@ from my_accountant.ledger.calendar import (
     ObligationProfile,
 )
 from my_accountant.ledger.periods import FinancialYear, YearDeviation
+from my_accountant.ledger.periods import Period as Month
+from my_accountant.ledger.reconciliation import ReconciliationAccount
 from my_accountant.mcp.onboarding_tools import Fact
 from my_accountant.mcp.server import READS, WRITES, CallId, call_api
 from my_accountant.memory.cases import CaseBank, CaseStatus
-from my_accountant.memory.profile import PROFILE_FIELDS, CompanyProfile, Dated, ProfileStore
+from my_accountant.memory.profile import (
+    PROFILE_FIELDS,
+    CompanyProfile,
+    Dated,
+    ProfileError,
+    ProfileStore,
+)
+from my_accountant.memory.reconciliations import ReconciliationStore
+from my_accountant.memory.reconciliations import Status as Reconciled
 from my_accountant.rules.package import RuleError, RulePackage, package_for
 
 AHEAD = timedelta(days=90)
@@ -79,6 +89,7 @@ class CalendarProblem(StrEnum):
     NAME_TAKEN = "NAME_TAKEN"
     NOTHING_TO_CHANGE = "NOTHING_TO_CHANGE"
     STATUTORY_ACTIVITY = "STATUTORY_ACTIVITY"
+    RECONCILED = "RECONCILED"
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,7 +184,7 @@ def _month_end(month: int, day: date) -> date:
     return date(year + month // 12, month % 12 + 1, 1) - _DAY
 
 
-def _financial_years(
+def financial_years(
     fetched: Sequence[FinancialYear], profile: CompanyProfile, first: date, last: date
 ) -> tuple[list[FinancialYear], list[FinancialYear]]:
     """The years that the deadlines from ``first`` to ``last`` need, and which are computed.
@@ -210,6 +221,17 @@ def _financial_years(
     while years[0].start.year > first.year - 2 and years[0].deviation != YearDeviation.STARTED:
         years.insert(0, year_before(years[0].start))
     return years, [year for year in years if year not in fetched]
+
+
+def _months_of(period: str) -> list[Month]:
+    """The months of a period of a ``CalendarActivity``."""
+    first, end = period.partition("/")[0], _period_end(period)
+    if quarter := re.fullmatch(r"(\d{4})-Q(\d)", first):
+        month = int(quarter[1]) * 12 + int(quarter[2]) * 3 - 3
+    else:
+        year, _, number = first.partition("-")
+        month = int(year) * 12 + int(number or 1) - 1
+    return [Month(m // 12, m % 12 + 1) for m in range(month, end.year * 12 + end.month)]
 
 
 def _latest_in_a_row(years: Sequence[FinancialYear]) -> list[FinancialYear]:
@@ -252,6 +274,23 @@ class OwnDay:
 
 
 @dataclass(frozen=True, slots=True)
+class Reconciliations:
+    """How far the reconciliation of a month has come. Computed at every call."""
+
+    accounts: tuple[tuple[ReconciliationAccount, Reconciled], ...]
+    approved: Mark | None
+    """The last approval, when every account is approved."""
+
+    @property
+    def remaining(self) -> list[tuple[ReconciliationAccount, Reconciled]]:
+        return [each for each in self.accounts if each[1] != Reconciled.APPROVED]
+
+    def __str__(self) -> str:
+        done = len(self.accounts) - len(self.remaining)
+        return f"{done} av {len(self.accounts)} klara"
+
+
+@dataclass(frozen=True, slots=True)
 class Row:
     """An activity in one period, with everything that is known about it."""
 
@@ -266,6 +305,10 @@ class Row:
     mark: Mark | None
     """Who marked it as done, and None if it is not."""
     cases: tuple[LinkedCase, ...]
+    reconciliations: Reconciliations | None = None
+    """For a reconciliation."""
+    not_reconciled: tuple[str, ...] = ()
+    """For VAT: the months in the period that have ended but are not approved."""
 
     @property
     def day(self) -> date:
@@ -330,7 +373,11 @@ class CompanyCalendar:
         found: list[Row] = []
         for kind, name, activity in self._activities:
             key = kind, activity.period
-            mark = marks.get(key)
+            reconciliations = None
+            if kind == ActivityKind.RECONCILIATION:
+                reconciliations = self._reconciliations[activity.period]
+            approved = reconciliations.approved if reconciliations else None
+            mark = approved or marks.get(key)
             own_day = own_days.get(key)
             day = own_day.day if own_day else activity.due_date
             status = Status.OVERDUE if day < self.today else Status.COMING
@@ -346,6 +393,8 @@ class CompanyCalendar:
                     Status.DONE if mark else status,
                     mark,
                     tuple(links.get(key, ())),
+                    reconciliations,
+                    self._not_reconciled(activity.period) if kind == ActivityKind.VAT else (),
                 )
             )
         return sorted(found, key=lambda r: (r.status != Status.OVERDUE, r.day, r.name, r.period))
@@ -364,6 +413,13 @@ class CompanyCalendar:
         self._lock()
         rows = self._find(codes)
         changed = [row for row in rows if (row.mark is not None) != done]
+        for row in changed:
+            if row.reconciliations and row.reconciliations.approved:
+                raise _refuse(
+                    CalendarProblem.RECONCILED,
+                    f"avstämningen för {row.period} är godkänd. Ta tillbaka godkännandet med"
+                    " godkann_avstamning i stället, så öppnas den här",
+                )
         for row in changed:
             self._add("calendar_marks", by, kind=row.kind, period=row.period, done=done)
         after = {row.key: row for row in self.rows()}
@@ -515,13 +571,26 @@ class CompanyCalendar:
         wanted = _same(name)
         if wanted in _LABELS:
             return _LABELS[wanted]
-        for kind, stretches in self._custom.items():
-            if wanted in {_same(stretch.name) for stretch in stretches}:
-                return kind
+        if own := self._custom_kind(name):
+            return own
         raise LookupError(f"aktiviteten {name} finns inte i kalendern")
 
+    def _custom_kind(self, name: str) -> str | None:
+        for kind, stretches in self._custom.items():
+            if _same(name) in {_same(stretch.name) for stretch in stretches}:
+                return kind
+        return None
+
     def _own_kind(self, name: str) -> str:
-        kind = self._kind(name)
+        # The company's own first: it can have been there before what now has the same name.
+        named = (k for k, own in self._custom.items() if _same(own[-1].name) == _same(name))
+        kind = next(named, None) or self._kind(name)
+        if kind == ActivityKind.RECONCILIATION:
+            raise _refuse(
+                CalendarProblem.STATUTORY_ACTIVITY,
+                "avstämningen följer kontona som stäms av. Ändra eller avsluta dem med"
+                " satt_avstamningskonto. Här kan den bara få en egen dag",
+            )
         if kind in set(ActivityKind):
             raise _refuse(
                 CalendarProblem.STATUTORY_ACTIVITY,
@@ -573,7 +642,7 @@ class CompanyCalendar:
     @cached_property
     def _years(self) -> tuple[list[FinancialYear], list[FinancialYear]]:
         fetched = LedgerCopy(self._conn).financial_years()
-        return _financial_years(fetched, self._profile, self._first, self._last)
+        return financial_years(fetched, self._profile, self._first, self._last)
 
     @cached_property
     def _custom(self) -> dict[str, list[_Stretch]]:
@@ -630,10 +699,59 @@ class CompanyCalendar:
             large_taxpayer=known(profile.large_taxpayer, bool),
         )
         try:
-            return calendar.activities(obligations, custom, self._rules(), self._first, self._last)
+            months = [Month(int(name[:4]), int(name[5:])) for name in self._reconciliations]
+            return calendar.activities(
+                obligations, custom, self._rules(), self._first, self._last, months
+            )
         except CalendarError as err:
             fact = _FACTS[err.field]
             raise _incomplete({fact: str(err).removeprefix(f"{err.field}: ")}) from None
+
+    # --- The reconciliation ---
+
+    @cached_property
+    def _reconciliations(self) -> dict[str, Reconciliations]:
+        """Every month with something to reconcile."""
+        years = self._years[0]
+        store = ReconciliationStore(self._conn, years)
+        accounts = store.accounts()
+        if not accounts:
+            return {}
+        found: dict[str, Reconciliations] = {}
+        # Before the first financial year there is no business to reconcile.
+        first = max(min(account.valid_from for account in accounts), years[0].start)
+        last = min(self._last, years[-1].end)
+        for month in (Month(m // 12, m % 12 + 1) for m in range(_index(first), _index(last) + 1)):
+            try:
+                due = store.due(month)
+            except ProfileError as err:
+                raise _incomplete({Fact.ACCOUNTING_METHOD: str(err)}) from None
+            if not due:
+                continue
+            if month > Month(self.today.year, self.today.month):
+                # Nothing can have been read in yet.
+                found[str(month)] = Reconciliations(
+                    tuple((account, Reconciled.MISSING) for account in due), None
+                )
+                continue
+            now = [store.reconciliation(account.id, month) for account in due]
+            approvals = [r.approval for r in now if r.approval and r.status == Reconciled.APPROVED]
+            approved = None
+            if len(approvals) == len(now):
+                latest = max(approvals, key=lambda approval: approval.at)
+                approved = Mark(True, latest.by, latest.at)
+            found[str(month)] = Reconciliations(tuple((r.account, r.status) for r in now), approved)
+        return found
+
+    def _not_reconciled(self, period: str) -> tuple[str, ...]:
+        this_month = Month(self.today.year, self.today.month)
+        return tuple(
+            str(month)
+            for month in _months_of(period)
+            if month < this_month
+            and (found := self._reconciliations.get(str(month)))
+            and not found.approved
+        )
 
     def _rules(self) -> RulePackage:
         """Those of the year that runs, or of the first year after it that there are any for.
@@ -705,6 +823,10 @@ _FACTS = {
     "eu_trade": Fact.EU_TRADE,
     "large_taxpayer": Fact.LARGE_TAXPAYER,
 }
+
+
+def _index(day: date) -> int:
+    return day.year * 12 + day.month - 1
 
 
 def _key(row: RowMapping) -> tuple[str, str]:
@@ -798,7 +920,7 @@ def show_calendar(query: Annotated[ViewQuery, Query()], company: Calendar) -> di
     return {
         "idag": view.today,
         "raknat_fran": view.computed_from,
-        "rader": [{"nummer": n} | shown_row(row) for n, row in enumerate(view.rows, 1)],
+        "rader": [{"nummer": n} | _shown_here(row) for n, row in enumerate(view.rows, 1)],
         "beraknade_rakenskapsar": [f"{year.start}–{year.end}" for year in view.computed_years],
     }
 
@@ -807,8 +929,8 @@ def show_calendar(query: Annotated[ViewQuery, Query()], company: Calendar) -> di
 def mark_rows(body: MarkBody, company: Calendar, member: CurrentMember) -> dict[str, Any]:
     changed, unchanged = company.mark(body.codes, body.done, member.subject)
     return {
-        "andrade": [shown_row(row) for row in changed],
-        "oforandrade": [shown_row(row) for row in unchanged],
+        "andrade": [_shown_here(row) for row in changed],
+        "oforandrade": [_shown_here(row) for row in unchanged],
     }
 
 
@@ -853,7 +975,10 @@ def link_case(body: LinkBody, company: Calendar, member: CurrentMember) -> dict[
 
 
 def shown_row(row: Row) -> dict[str, Any]:
-    """A row as Claude sees it, with only what there is to say."""
+    """A row as Claude sees it, with only what there is to say.
+
+    It is also shown among all companies, so it has no accounts and no balances.
+    """
     shown: dict[str, Any] = {
         "kod": row.code,
         "aktivitet": row.name,
@@ -870,6 +995,25 @@ def shown_row(row: Row) -> dict[str, Any]:
         shown["arenden"] = [
             {"nummer": case.number, "titel": case.title, "status": case.status.label}
             for case in row.cases
+        ]
+    if row.reconciliations:
+        shown["avstamningar"] = str(row.reconciliations)
+    if row.not_reconciled:
+        shown["ej_avstamda"] = list(row.not_reconciled)
+    return shown
+
+
+def _shown_here(row: Row) -> dict[str, Any]:
+    """A row in the calendar of the company itself."""
+    shown = shown_row(row)
+    if row.reconciliations and row.reconciliations.remaining:
+        shown["aterstar"] = [
+            {
+                "namn": account.name,
+                "konton": [str(number.value) for number in account.accounts],
+                "status": status.label,
+            }
+            for account, status in row.reconciliations.remaining
         ]
     return shown
 
@@ -909,6 +1053,8 @@ async def show_calendar_tool(
     | Nr | Aktivitet | Period | Sista dag | Status |
     Visa aldrig kod, men behåll den: klarmarkera behöver den. Finns ordinarie_dag är
     sista_dag en egen dag: skriv den ordinarie dagen inom parentes. Nämn kopplade ärenden.
+    Skriv avstamningar, t.ex. "2 av 3 klara", efter status. Månader i ej_avstamda är inte
+    avstämda: säg det, men det hindrar inte momsen. visa_avstamning visar vad som återstår.
     Säg till om beraknade_rakenskapsar inte är tom: de åren finns inte i Fortnox. Perioder
     som slutade före raknat_fran visas inte.
     """
@@ -926,8 +1072,9 @@ async def mark_rows_tool(
     som visades senast: skicka kod för de raderna. Har ingen lista visats: visa den och
     fråga. "Ångra" utan nummer gäller raderna som ändrades senast.
     Räkna upp aktivitet och period för raderna i andrade, och säg vilka i oforandrade som
-    redan var så. Har en rad ärenden som inte är klara: säg det. Det här bokför inget och
-    lämnar ingen deklaration.
+    redan var så. Säg vad som står i aterstar: en avstämning kan klarmarkeras ändå, men blir
+    klar av sig själv när allt är godkänt. Har en rad ärenden som inte är klara: säg det.
+    Det här bokför inget och lämnar ingen deklaration.
     """
     return await _post(ctx, "/klarmarkeringar", MarkBody(rader=rader, klar=klar), anrop_id)
 

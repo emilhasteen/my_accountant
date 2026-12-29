@@ -1,5 +1,7 @@
 """Acceptance tests for the calendar of a company, bound to specs/mcp/kalender.feature.
 
+The reconciliation in it is bound to specs/mcp/avstamning-i-kalendern.feature.
+
 Everything goes through the MCP server, as when Claude uses it. The time comes from the
 dependency ``calendar_tools.now``, which the tests replace.
 
@@ -1247,6 +1249,74 @@ def test_the_subledgers_need_the_accounting_method_only_when_they_begin(server: 
     # With the cash method only at the end of the year.
     assert company.row("avstämning", "2027-01")["avstamningar"] == "0 av 1 klara"
     assert company.row("avstämning", "2027-12")["avstamningar"] == "0 av 2 klara"
+    company.approve("1930")
+    assert company.row("avstämning", "2027-01")["status"] == "klar"
+
+
+def test_a_subledger_without_a_method_is_refused_and_the_calendar_is_left(server: Server) -> None:
+    company = new_company(server)
+    company.today("2027-05-10")
+    late = fact("bokforingsmetod", "faktureringsmetoden", "2027-03-01")
+    known = {name: value for name, value in FACTS.items() if name != "bokforingsmetod"}
+    company.know(*(fact(name, value) for name, value in known.items()), late)
+    with pytest.raises(ToolFailed) as caught:
+        company.claude.change(
+            "satt_avstamningskonto",
+            typ="kundreskontra",
+            namn="Kunder",
+            konton=["1510"],
+            intervall="månad",
+            fran=START,
+        )
+    assert codes(caught.value) == ["INCOMPLETE_PROFILE"]
+    assert "bokforingsmetod" in str(caught.value)
+    assert company.rows()
+
+
+def test_nothing_is_reconciled_before_the_first_financial_year(a: Company) -> None:
+    a.reconciles("1930")
+    a.reconciles("1940", interval="år")
+    first = FinancialYear(
+        date(2027, 3, 1), date(2027, 12, 31), CompanyForm.AB, YearDeviation.STARTED
+    )
+    a.fetch_years(first)
+    assert a.days("avstämning", "2027-05-31") == ["2027-04-30", "2027-05-31"]
+    assert a.claude.use("visa_avstamning", period="2027-01")["rader"] == []
+    assert a.claude.use("visa_avstamning")["period"] == "2027-03"
+    a.today("2028-01-10")
+    december = a.claude.use("visa_avstamning", period="2027-12")["rader"]
+    assert [(row["konton"], row["fran"]) for row in december] == [
+        (["1930"], "2027-12-01"),
+        (["1940"], "2027-03-01"),
+    ]
+    assert a.row("avstämning", "2027-12")["avstamningar"] == "0 av 2 klara"
+
+
+def test_nothing_is_reconciled_after_the_company_has_ceased(a: Company) -> None:
+    a.reconciles("1930")
+    a.reconciles("1940", interval="år")
+    last = FinancialYear(date(2027, 1, 1), date(2027, 3, 31), CompanyForm.AB, YearDeviation.CEASED)
+    a.fetch_years(last)
+    assert a.days("avstämning") == ["2027-02-28", "2027-03-31", "2027-04-30"]
+    assert a.row("avstämning", "2027-03")["avstamningar"] == "0 av 2 klara"
+    assert a.claude.use("visa_avstamning", period="2027-04")["rader"] == []
+
+
+def test_an_activity_that_already_had_the_name_can_be_renamed(a: Company) -> None:
+    a.add()
+    with a.server.db.owner.begin() as conn:
+        conn.exec_driver_sql(
+            "UPDATE calendar_activities SET name = 'Avstämning' WHERE tenant_id = %s", (a.tenant,)
+        )
+    a.reconciles("1930")
+    assert a.own_day("2027-05-08", "avstämning", "2027-04")["avstamningar"] == "0 av 1 klara"
+    assert (
+        a.edit("avstämning", "2027-06-01", namn="Vår avstämning")["aktivitet"] == "Vår avstämning"
+    )
+    assert a.days("Vår avstämning")
+    with pytest.raises(ToolFailed) as caught:
+        a.end("avstämning", "2027-06-01")
+    assert codes(caught.value) == ["STATUTORY_ACTIVITY"]
 
 
 def test_the_tools_say_how_the_reconciliation_is_shown(a: Company) -> None:

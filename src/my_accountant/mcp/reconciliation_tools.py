@@ -41,11 +41,9 @@ from my_accountant.ledger.reconciliation import (
     Subledger,
     SubledgerRow,
 )
-
-# The node that puts the reconciliation in the calendar owns both files, and can make it public.
 from my_accountant.mcp.calendar_tools import (
     IntervalName,
-    _financial_years,  # pyright: ignore[reportPrivateUsage]
+    financial_years,
     now,
 )
 from my_accountant.mcp.case_tools import Account, Amount, Number, Text
@@ -87,14 +85,6 @@ class SourceName(StrEnum):
     BOOK = "bokföring"
 
 
-_STATUSES = {
-    Status.MISSING: "saknar underlag",
-    Status.BALANCED: "stämmer",
-    Status.DIFFERS: "avviker",
-    Status.EXPLAINED: "förklarad",
-    Status.APPROVED: "godkänd",
-    Status.CHANGED: "ändrad efter godkännandet",
-}
 _SOURCES = {
     Source.BANK: "kontoutdrag från banken",
     Source.BOOK: "huvudbok",
@@ -301,7 +291,7 @@ class CompanyReconciliations:
     @cached_property
     def _store(self) -> ReconciliationStore:
         fetched = LedgerCopy(self._conn).financial_years()
-        years, _ = _financial_years(fetched, self._profile, self._first, self._today)
+        years, _ = financial_years(fetched, self._profile, self._first, self._today)
         return ReconciliationStore(self._conn, years)
 
     def accounts(self) -> tuple[ReconciliationAccount, ...]:
@@ -329,20 +319,31 @@ class CompanyReconciliations:
         if body.kind != KindName.BANK:
             self._require_only(body)
         try:
-            account = self._store.add_account(
-                body.kind.kind, body.name, body.accounts, body.interval.interval, body.start, by
+            return self._store.add_account(
+                body.kind.kind,
+                body.name,
+                body.accounts,
+                body.interval.interval,
+                body.start,
+                by,
+                body.end,
             )
         except ReconciliationRefused:
             raise
         except ValueError as err:  # What the core says about the accounts.
             raise _refuse(Problem.INVALID_ACCOUNT, str(err)) from None
-        if body.end:
-            self._store.end_account(account.id, body.end, by)
-        [saved] = [a for a in self.accounts() if a.id == account.id]
-        return saved
 
     def _require_only(self, body: AccountBody) -> None:
-        """A list from a subledger only says its kind, so there can be one at a time."""
+        """A list from a subledger only says its kind, so there can be one at a time.
+
+        The method decides when it is reconciled. Without it, there would be no calendar.
+        """
+        if all(method.valid_from > body.start for method in self._profile.accounting_method):
+            raise _refuse(
+                Problem.INCOMPLETE_PROFILE,
+                f"{Fact.ACCOUNTING_METHOD}: uppgiften saknas för {body.start}. Fråga användaren"
+                " och lägg in det: börja med visa_bolagsuppgifter",
+            )
         for other in self.accounts():
             if other.kind == body.kind.kind and _overlaps(other, body.start, body.end or date.max):
                 raise _refuse(
@@ -425,8 +426,6 @@ class CompanyReconciliations:
     def _month(self, month: Period) -> list[AccountReconciliation]:
         if month > Period(self._today.year, self._today.month):
             raise _refuse(Problem.INVALID_DATE, f"{month} har inte börjat")
-        if month < Period(self._first.year, self._first.month):
-            return []  # Before anything is known, so not even the method is.
         return [self._store.reconciliation(a.id, month) for a in self._store.due(month)]
 
     def of(self, number: AccountNumber, month: Period) -> list[AccountReconciliation]:
@@ -518,7 +517,7 @@ class CompanyReconciliations:
             **_shown_name(row.account),
             "fran": row.start,
             "per": row.end,
-            "status": _STATUSES[row.status],
+            "status": row.status.label,
         }
         if code := row.figures or (row.approval and row.approval.figures):
             shown["kod"] = code

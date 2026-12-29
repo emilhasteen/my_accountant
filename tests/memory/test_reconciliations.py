@@ -711,14 +711,15 @@ def test_a_store_that_has_read_sees_its_own_changes(db: Database) -> None:
     ]
 
 
-def test_a_year_is_read_once(db: Database) -> None:
+@pytest.mark.parametrize("kind", [AccountKind.BANK, AccountKind.PAYABLES])
+def test_a_year_is_read_once(db: Database, kind: AccountKind) -> None:
     """The calendar asks for every month, so that must not read everything each time."""
     ctx = Ctx(db, db.new_tenant())
+    ctx.set_method(AccountingMethod.ACCRUAL)
+    number = BANK if kind == AccountKind.BANK else PAYABLES
 
     def queries(store: ReconciliationStore) -> tuple[int, int]:
-        account = store.add_account(
-            AccountKind.BANK, "Banken", [BANK], Interval.MONTH, START, "emil"
-        )
+        account = store.add_account(kind, "Kontot", [number], Interval.MONTH, START, "emil")
         counts: list[int] = []
         conn = store._conn  # pyright: ignore[reportPrivateUsage]
         count = 0
@@ -729,7 +730,7 @@ def test_a_year_is_read_once(db: Database) -> None:
 
         event.listen(conn, "before_cursor_execute", each)
         for months in (1, 12):
-            store.add_bank_statement(account.id, january(), "bank.pdf", "emil")
+            store.add_book_statement(number, january(), "huvudbok.pdf", "emil")
             count = 0
             for month in range(1, months + 1):
                 store.reconciliation(account.id, Period(2027, month))
