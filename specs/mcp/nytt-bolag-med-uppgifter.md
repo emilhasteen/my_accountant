@@ -1,7 +1,7 @@
 ---
 id: mcp/nytt-bolag-med-uppgifter
 titel: Skapa ett bolag med alla uppgifter i ett steg
-status: utkast
+status: klar för bygg
 beroenden: [mcp/nytt-bolag, minne/organisationsnummer]
 äger:
   - src/my_accountant/mcp/new_company.py
@@ -13,6 +13,7 @@ beroenden: [mcp/nytt-bolag, minne/organisationsnummer]
 kontext:
   - docs/adr/0016-anslutning-for-alla-bolags-kalendrar.md
   - docs/adr/0017-nya-bolag-skapas-fran-alla-bolag.md
+  - docs/adr/0019-uppgifter-nar-bolaget-skapas.md
   - specs/mcp/nytt-bolag.md
   - specs/mcp/onboarding.md
   - specs/minne/organisationsnummer.md
@@ -82,11 +83,3 @@ Allt sker i samma chatt.
 - Att visa eller ändra uppgifterna i ett bolag som redan finns från "Alla bolag".
 - Att lägga till anslutningen i Claude. Det kan bara Emil göra.
 - Att hämta uppgifter från Fortnox (`fortnox/bolagsuppgifter`) eller från myndigheter.
-
-## Öppna frågor
-
-1. Får "Alla bolag" också ta emot uppgifterna om ett bolag när det skapas? ADR 0017 säger
-   att de läggs in i bolagets egen anslutning, så ett ja kräver en ny ADR.
-   A) Ja, bara i samma steg som bolaget skapas (rekommenderas: hela uppläggningen sker i en
-   chatt, och kalendern fungerar utan en ny anslutning).
-   B) Nej. Då krävs anslutningen först, men frågorna ställs på en gång där.

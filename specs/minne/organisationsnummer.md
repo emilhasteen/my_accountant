@@ -1,7 +1,7 @@
 ---
 id: minne/organisationsnummer
 titel: Organisationsnumret får läggas in senare, och personnummer aldrig via Claude
-status: utkast
+status: klar för bygg
 beroenden: [minne/foretagsprofil, mcp/onboarding, drift/server]
 äger:
   - src/my_accountant/memory/profile.py
@@ -16,7 +16,7 @@ beroenden: [minne/foretagsprofil, mcp/onboarding, drift/server]
   - tests/drift/test_number.py
 kontext:
   - docs/adr/0007-minne-per-tenant.md
-  - docs/adr/0012-extern-inloggning.md
+  - docs/adr/0019-uppgifter-nar-bolaget-skapas.md
   - specs/minne/foretagsprofil.md
   - specs/mcp/onboarding.md
 ensam: true

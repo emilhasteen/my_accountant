@@ -47,3 +47,4 @@ Ersätter: NNNN (om någon)
 | [0016](0016-anslutning-for-alla-bolags-kalendrar.md) | En anslutning för alla bolags kalendrar | accepterad |
 | [0017](0017-nya-bolag-skapas-fran-alla-bolag.md) | Nya bolag skapas från anslutningen "Alla bolag" | accepterad |
 | [0018](0018-appen-skriver-aldrig-till-fortnox.md) | Appen läser bara från Fortnox, ny bokföring exporteras som SIE | accepterad |
+| [0019](0019-uppgifter-nar-bolaget-skapas.md) | Uppgifterna läggs in när bolaget skapas, personnummer aldrig via Claude | accepterad |

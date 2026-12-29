@@ -41,8 +41,8 @@ Fortnox.
 - `godkann_bolagsuppgifter(forslag)`: en ny version av profilen. Claude anropar det först
   när Emil har sett förslaget och sagt ja.
 - Verktygen bygger på `ProfileStore` och lämnar dess fel vidare med fältets namn.
-- Organisationsnumret för en enskild firma är ett personnummer och visas bara i
-  `visa_bolagsuppgifter` och i förslaget, aldrig i ett felmeddelande.
+- Organisationsnumret för en enskild firma är ett personnummer. Hur det hanteras står i
+  `minne/organisationsnummer`.
 
 ## Utanför
 
