@@ -1,14 +1,22 @@
 #!/usr/bin/env bash
 # drift/admin bolag "Bolagets namn"
+# drift/admin nummer
 # drift/admin roll add --tenant ID --subject ID --role ansvarig
 # drift/admin roll remove --tenant ID --subject ID
 source "$(dirname "$0")/gemensamt.sh"
 
 case ${1:-} in
 bolag) module=my_accountant.admin ;;
+nummer)
+    # Every company is given, since the owner of the tables only sees one at a time. The
+    # number is typed in the terminal, so there is no -T here.
+    companies=$(sql -c 'SELECT tenant_id FROM tenants' </dev/null)
+    # shellcheck disable=SC2086
+    exec docker compose run --rm admin python -m my_accountant.admin_number $companies
+    ;;
 roll) module=my_accountant.api.members ;;
 *)
-    echo 'Skriv: drift/admin bolag "Namn" eller drift/admin roll add|remove ...' >&2
+    echo 'Skriv: drift/admin bolag "Namn", drift/admin nummer eller drift/admin roll add|remove ...' >&2
     exit 2
     ;;
 esac

@@ -9,5 +9,5 @@ Egenskap: Kopian stämmer med Fortnox på öret
 
   Scenario: Avvikelse spärrar automatisk bokföring
     Givet en avvikelse på "0,01" för en tenant
-    När nattens avstämning körs
+    När Emil har hämtat från Fortnox och kopian stäms av
     Så larmar systemet och spärrar automatisk bokföring för den tenanten

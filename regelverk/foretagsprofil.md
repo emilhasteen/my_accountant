@@ -11,6 +11,9 @@ och [bokforingslagen.md](bokforingslagen.md) (R-BFL).
   perioder inte räknas om när något ändras. Bolagsform och organisationsnummer ändras
   aldrig. Bransch och om bolaget får ändras, men har bara ett nuvarande värde.
 - Saknas ett obligatoriskt värde frågar Claude. Inget värde antas.
+- Organisationsnumret får läggas in senare, eftersom ingen frist behöver det. En enskild
+  firmas nummer är ett personnummer: Claude frågar aldrig efter det, utan Emil lägger in det
+  på servern med `./admin nummer`.
 - Räkenskapsåren hämtas från Fortnox och står inte här. Årets sista månad behövs för år som
   ännu inte finns i Fortnox.
 - Konteringsregler och vanliga leverantörer står inte här. De är bokföringsmallar.
@@ -30,10 +33,10 @@ Fråga: Är det ett aktiebolag eller en enskild firma?
 Kod: organisation_number
 Typ: text (för EF ett personnummer)
 Gäller: AB, EF
-Obligatoriskt: ja
+Obligatoriskt: nej
 Ändras över tiden: nej
 Styr: huvudet på deklarationsblanketterna
-Fråga: Vilket organisationsnummer har bolaget, eller vilket personnummer har den som driver firman?
+Fråga: Vilket organisationsnummer har aktiebolaget?
 
 ### Räkenskapsårets sista månad
 Kod: year_end_month

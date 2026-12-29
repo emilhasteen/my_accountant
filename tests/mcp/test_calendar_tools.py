@@ -66,7 +66,6 @@ START = "2027-01-01"
 CUSTOM = "Skicka underlag till revisorn"
 FACTS: dict[str, object] = {
     "bolagsform": "aktiebolag",
-    "organisationsnummer": "556000-0001",
     "rakenskapsarets_sista_manad": 12,
     "bokforingsmetod": "faktureringsmetoden",
     "momsperiod": "kvartal",
@@ -82,7 +81,7 @@ type Row = dict[str, Any]
 
 
 def fact(name: str, value: object, start: str = START) -> dict[str, object]:
-    fixed = name in {"bolagsform", "organisationsnummer"}
+    fixed = name == "bolagsform"
     return {"uppgift": name, "varde": value} | ({} if fixed else {"fran": start})
 
 

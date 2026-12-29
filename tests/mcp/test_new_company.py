@@ -210,7 +210,8 @@ def _(ctx: Ctx) -> None:
     answer = ctx.answers[-1]
     assert answer["uppgifter"] == {}
     mandatory = {q["uppgift"] for q in answer["saknas"] if q["obligatorisk"]}
-    assert {"bolagsform", "organisationsnummer", "momsperiod"} <= mandatory
+    assert {"bolagsform", "momsperiod"} <= mandatory
+    assert "organisationsnummer" not in mandatory
     assert all(question["fraga"] for question in answer["saknas"])
 
 
