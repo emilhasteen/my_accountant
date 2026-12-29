@@ -281,6 +281,8 @@ def due_accounts(
         # year (BFL 5 kap. 2 § tredje stycket).
         if account.kind != AccountKind.BANK and method == AccountingMethod.CASH:
             return _ends_year(month, financial_years)
+        if account.valid_to and account.valid_to <= last:
+            return True  # The last time, even if it is in the middle of a quarter or a year.
         match account.interval:
             case Interval.MONTH:
                 return True
