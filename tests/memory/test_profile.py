@@ -344,7 +344,7 @@ def test_the_first_profile_is_read_back_as_it_was_proposed(ctx: Ctx) -> None:
     }
 
 
-@pytest.mark.parametrize("name", list(COMPLETE))
+@pytest.mark.parametrize("name", [name for name in COMPLETE if name != "organisation_number"])
 def test_the_first_version_needs_every_mandatory_field(ctx: Ctx, name: str) -> None:
     error = ctx.refused(*first(without=name))
     assert (error.code, error.field) == (ProfileErrorCode.INCOMPLETE_PROFILE, name)
@@ -415,6 +415,17 @@ def test_only_a_field_that_changes_over_time_has_a_first_day(
 def test_form_and_number_never_change(company: Ctx, name: str, value: object) -> None:
     error = company.refused(FieldChange(name, value))
     assert (error.code, error.field) == (ProfileErrorCode.INVALID_VALUE, name)
+
+
+def test_the_number_can_be_added_later_but_only_once(ctx: Ctx) -> None:
+    profile = ctx.change(*first(without="organisation_number"))
+    assert (profile.version, profile.organisation_number) == (1, None)
+    assert profile.on(START).organisation_number is None
+    profile = ctx.change(FieldChange("organisation_number", "556000-0001"))
+    assert (profile.version, profile.organisation_number) == (2, "556000-0001")
+    for value in ("556000-0002", None):
+        error = ctx.refused(FieldChange("organisation_number", value))
+        assert (error.code, error.field) == (ProfileErrorCode.INVALID_VALUE, "organisation_number")
 
 
 def test_an_optional_text_can_be_changed_and_removed(company: Ctx) -> None:

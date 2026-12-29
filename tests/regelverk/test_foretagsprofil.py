@@ -42,7 +42,7 @@ RULE_ID = re.compile(r"R-(?:FRIST|BFL)-\d{2}")
 # name -> (code, type, mandatory, changes over time), from the table in the spec
 FIELDS: dict[str, tuple[str, str, str, str]] = {
     "Bolagsform": ("company_form", "kod (AB, EF)", "ja", "nej"),
-    "Organisationsnummer": ("organisation_number", "text (för EF ett personnummer)", "ja", "nej"),
+    "Organisationsnummer": ("organisation_number", "text (för EF ett personnummer)", "nej", "nej"),
     "Räkenskapsårets sista månad": ("year_end_month", "tal (1–12), för EF alltid 12", "ja", "ja"),
     "Bokföringsmetod": ("accounting_method", "kod (CASH, ACCRUAL)", "ja", "ja"),
     "Momsperiod": ("vat_period", "kod (MONTH, QUARTER, YEAR, NONE)", "ja", "ja"),
