@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from byggloop import korning
+from byggloop.fortnox import check_fortnox_read_only
 from byggloop.hooks import edit_verdict
 from byggloop.kontroller import check_drift, check_sizes
 from byggloop.spec import BUILT, READY, Graph, Node, load_graph, pick, validate, write_idea
@@ -260,3 +261,21 @@ def specs_with_status(ctx: Ctx, count: int, status: str, folder: str) -> None:
 @then("grafen är giltig")
 def graph_valid(ctx: Ctx) -> None:
     assert validate(ctx.graph(), ctx.root) == []
+
+
+@given(parsers.re(r'filen "(?P<rel>[^"]+)" med koden "(?P<code>.+)"'))
+def file_with_code(ctx: Ctx, rel: str, code: str) -> None:
+    path = ctx.root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(code + "\n", encoding="utf-8")
+    ctx.files = [rel]
+
+
+@when("läsningen från Fortnox kontrolleras")
+def fortnox_read_only(ctx: Ctx) -> None:
+    ctx.problems = check_fortnox_read_only(ctx.root, ctx.files)
+
+
+@then("rapporteras inget")
+def nothing_reported(ctx: Ctx) -> None:
+    assert ctx.problems == []

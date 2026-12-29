@@ -11,3 +11,21 @@ Egenskap: Fortnox-anrop håller hastighetsgränsen
     Givet en verifikation från Fortnox
     När den läses in
     Så är den översatt till kärnans typ Voucher
+
+  # ADR 0018
+  Scenariomall: Klienten vägrar allt utom läsning
+    Givet en klient för en tenant
+    När ett anrop med "<metod>" försöker nå Fortnox API
+    Så stoppas anropet innan det lämnar appen
+
+    Exempel:
+      | metod  |
+      | POST   |
+      | PUT    |
+      | PATCH  |
+      | DELETE |
+
+  Scenario: Inloggningen når bara inloggningsadressen
+    Givet en token som har gått ut
+    När den förnyas
+    Så går anropet till Fortnox inloggning och inte till dess API

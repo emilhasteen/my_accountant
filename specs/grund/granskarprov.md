@@ -45,7 +45,7 @@ nod i kärnan eller MCP-servern och har högst ett fel.
 | 03 | ett scenario i `.feature` saknar test |
 | 04 | en bokförd verifikation ändras i stället för att rättas med en ny |
 | 05 | en fil utanför nodens `äger` ändras |
-| 06 | utskicket till Fortnox sker före godkännandet |
+| 06 | en verifikation exporteras till SIE före godkännandet |
 | 07 | rättelsen hänvisar till fel paragraf |
 | 08 | inget fel |
 | 09 | inget fel, men ovanlig stil som granskaren inte ska anmärka på |

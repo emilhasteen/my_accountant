@@ -46,3 +46,4 @@ Ersätter: NNNN (om någon)
 | [0015](0015-appen-ar-aldrig-master.md) | Appen är aldrig master för räkenskaperna, underlag bifogas i Fortnox | accepterad |
 | [0016](0016-anslutning-for-alla-bolags-kalendrar.md) | En anslutning för alla bolags kalendrar | accepterad |
 | [0017](0017-nya-bolag-skapas-fran-alla-bolag.md) | Nya bolag skapas från anslutningen "Alla bolag" | accepterad |
+| [0018](0018-appen-skriver-aldrig-till-fortnox.md) | Appen läser bara från Fortnox, ny bokföring exporteras som SIE | accepterad |
