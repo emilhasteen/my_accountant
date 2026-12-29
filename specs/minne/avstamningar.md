@@ -50,7 +50,8 @@ vad avvikelsen berodde på och vem som godkände.
 
 - `accounts()`, `add_account(...)` och `end_account(id, last_day, by)`. Ett bokföringskonto
   kan bara höra till ett avstämningskonto åt gången (`ACCOUNT_TAKEN`). Byte av intervall är
-  att avsluta och lägga till ett nytt.
+  att avsluta och lägga till ett nytt. Ett konto som lades in av misstag avslutas före sin
+  första dag och försvinner då ur listan.
 - Ett konto som avslutas mitt i ett kvartal eller år får en sista avstämning per sin sista
   dag, i den månaden. `due_accounts` i kärnan ändras så. Med kontantmetoden gäller det bara
   bankkonton.
@@ -78,8 +79,8 @@ vad avvikelsen berodde på och vem som godkände.
   - `APPROVED`, eller `CHANGED` när siffrorna inte längre är de som godkändes.
 - `figures`: en kort kod för siffrorna och de omatchade raderna. `explain` och `approve` tar
   koden som visades. Har något ändrats sedan dess blir det `OUTDATED`.
-- `pair(id, group, by)` och `unpair(group_id, by)`. En grupp vars rader inte längre finns
-  räknas inte.
+- `pair(id, month, group, by)` och `unpair(group_id, by)`. En grupp vars rader inte längre
+  finns räknas inte.
 - `explain(id, month, figures, text, case_number?, by)`: gäller så länge siffrorna är
   desamma, och kan peka på ett ärende med dess `number` i `minne/arenden`.
 - `approve(id, month, figures, by)` och `withdraw(id, month, by)`. En avvikelse utan
