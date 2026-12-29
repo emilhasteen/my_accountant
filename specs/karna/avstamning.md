@@ -2,7 +2,7 @@
 id: karna/avstamning
 titel: Avstämning av bankkonton och reskontror mot bokföringen
 status: byggd
-beroenden: [karna/pengar, karna/konton, karna/perioder]
+beroenden: [karna/pengar, karna/konton, karna/perioder, karna/kalender, karna/regelmotor]
 äger:
   - src/my_accountant/ledger/reconciliation.py
   - tests/ledger/test_reconciliation.py
@@ -44,33 +44,43 @@ och utan I/O. Ingen LLM räknar.
   utdrag: checkkonto, sparkonto, skogskonto eller skattekonto. En reskontra kan höra till
   flera konton. Kontona väljs per bolag och är aldrig inbyggda i koden.
 - `Statement`: ett utdrag för ett konto med `start`, `end`, `opening`, `closing` och
-  `rows` (`date`, `text`, `amount`, `balance?`). Samma typ används för bankens
-  kontoutdrag och för kontot i huvudboken. Underkänns med:
+  `rows`. En `Row` har `date`, `text`, `amount` och `balance` om filen har det. Raderna får
+  stå med den äldsta eller den nyaste först. Samma typ används för bankens kontoutdrag och
+  för kontot i huvudboken, där beloppet är debet minus kredit. Underkänns med:
   - `DOES_NOT_ADD_UP`: ingående saldo plus raderna är inte utgående saldo, eller ett saldo
-    på en rad stämmer inte. Felet anger beloppet som skiljer och första felande raden.
+    på en rad stämmer inte. Felet har `difference`, det som underlaget säger minus det som
+    raderna ger, och första felande raden.
   - `DATE_OUTSIDE_STATEMENT`: en rad ligger utanför utdragets dagar.
+- `book_statement(start, end, opening, rows)`: huvudbokens utdrag när bara ingående balans
+  och rader är kända. Saknas ingående balans blir det `OPENING_BALANCE_MISSING`, aldrig noll.
 - `Subledger`: `kind`, `as_of`, `total` och `rows` (`counterparty`, `invoice`, `remaining`,
-  `due_date?`). Kreditfakturor är negativa. `DOES_NOT_ADD_UP` om raderna inte ger summan,
-  och `WRONG_DATE` om `as_of` inte är periodens sista dag.
-- `reconcile_bank(bank, book, carried, pairs) -> BankReconciliation`:
+  `due_date?`). Summan är positiv både för fordringar och skulder, och kreditfakturor är
+  negativa. `DOES_NOT_ADD_UP` om raderna inte ger summan.
+- `reconcile_bank(bank, book, carried, groups) -> BankReconciliation`:
   - Rader matchas en mot en på samma belopp och högst `MATCH_DAYS` (5) dagars skillnad,
-    närmast i tid först. `pairs` är grupper som en människa har valt, till exempel en
-    klumpsumma från Bankgirot mot flera bokförda rader. Grupperna måste ha samma summa.
-  - `carried` är omatchade rader från förra avstämningen. En betalning som bokfördes i
-    januari men drogs i februari försvinner då av sig själv.
-  - Resultat: båda saldona, `difference` (bank minus bokföring), `only_in_bank`,
-    `only_in_book` och `opening_difference`.
-- `reconcile_subledger(subledger, book_balance) -> SubledgerReconciliation`: summan mot
-  kontonas saldo tillsammans, med tecknet vänt för leverantörsskulder.
-- `due_accounts(accounts, month, financial_years, method) -> list[ReconciliationAccount]`: vad som ska stämmas av för en månad.
-  Kvartal och år hör till den sista månaden i kvartalet respektive räkenskapsåret.
-- Saldot i bokföringen är alltid ingående balans plus periodens rader. Saknas ingående
-  balans blir det felet `OPENING_BALANCE_MISSING`, aldrig noll.
+    närmast i tid först.
+  - `groups` är rader som en människa har parat ihop (`Group`), till exempel en klumpsumma
+    från Bankgirot mot flera bokförda rader, eller en felbetalning och dess återbetalning på
+    samma sida. Olika summor ger `UNEQUAL_GROUP`, och en rad som inte finns `UNKNOWN_ROW`.
+  - `carried` är omatchade rader (`Unmatched`) från förra avstämningen. En betalning som
+    bokfördes i januari men drogs i februari försvinner då av sig själv.
+  - Resultat: `bank_balance`, `book_balance`, `difference` (bank minus bokföring),
+    `unmatched` (`in_bank` och `in_book`) och `opening_difference`: det som skilde redan
+    vid periodens början och som `carried` inte förklarar.
+- `reconcile_subledger(subledger, book) -> SubledgerReconciliation`: summan mot kontonas
+  saldo tillsammans, med ett utdrag per konto och tecknet vänt för leverantörsskulder.
+- `is_balanced`: avvikelsen är noll och inga rader är omatchade. Två fel som tar ut varandra
+  räknas alltså inte som avstämt.
+- Båda sidor måste gälla samma dagar, annars blir det `WRONG_DATE`. Att dagarna är periodens
+  egna svarar den som anropar för (`minne/avstamningar`).
+- `due_accounts(accounts, month, financial_years, method) -> list[ReconciliationAccount]`:
+  vad som ska stämmas av per månadens slut. Kvartal är kalenderkvartal. Kvartal och år hör
+  till sin sista månad.
 
 ## Utanför
 
 - Att läsa filer och tolka format (`mcp/avstamning`).
 - Lagring (`minne/avstamningar`) och kalendern (`mcp/avstamning-i-kalendern`).
 - Att föreslå verifikationer för rader som saknas i bokföringen (`agenter/fler-grafer`).
-- Konton i utländsk valuta. De avvisas.
+- Konton i utländsk valuta. `mcp/avstamning` avvisar dem.
 - Att peka ut vilken faktura som gör att reskontran skiljer sig från kontot.
