@@ -26,7 +26,7 @@ strukturerat fel som agenten kan rätta sig efter.
 - Lagregler: BFL 5 kap. 7 § (verifikationens innehåll, bland annat motpart), 5 kap. 8 §
   (en uppgift får utelämnas om den är svår att ta med och det är förenligt med god
   redovisningssed), dubbel bokföring.
-- Oåterkalleligt: inget här. Bokföring i Fortnox ligger i `fortnox/outbox`.
+- Oåterkalleligt: inget här. Exporten till Fortnox ligger i `fortnox/sie-export`.
 - Test: scenarierna plus egenskapstest: för slumpade balanserade verifikationer är
   summan debet = kredit, och varje obalans ger felet `UNBALANCED` med differensen.
 

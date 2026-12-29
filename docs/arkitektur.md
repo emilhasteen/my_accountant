@@ -20,14 +20,16 @@ Bara agentlagret använder en LLM. Allt under det är vanlig, testbar kod.
 | API | FastAPI, idempotensnycklar | `src/my_accountant/api/` |
 | Agentgrafer | LangGraph, checkpoints i Postgres, mänskliga avbrott | `src/my_accountant/agents/` |
 | Kärna | verifikationer, konton, perioder, moms, regler. Ren Python utan I/O | `src/my_accountant/ledger/`, `src/my_accountant/rules/` |
-| Data | Postgres med RLS: kopia av Fortnox, kö dit, appens egna uppgifter | `src/my_accountant/db/`, `migrations/` |
-| Integration | Fortnox-adapter bakom ett antikorruptionslager | `src/my_accountant/fortnox/` |
+| Data | Postgres med RLS: kopia av Fortnox, kö för export, appens egna uppgifter | `src/my_accountant/db/`, `migrations/` |
+| Integration | läsande Fortnox-adapter bakom ett antikorruptionslager, SIE-export | `src/my_accountant/fortnox/` |
 
 Flöde: du pratar med Claude, som anropar MCP-verktyg. Verktygen går via API:t till
 agentgraferna (arbete) eller direkt till kärnan (frågor). Fortnox är master
 ([ADR 0009](adr/0009-fortnox-ar-master.md)): hämtningen sparar en kopia i databasen,
-och en verifikation som kärnan har validerat och Emil godkänt köas till Fortnox.
-Appen är aldrig master för räkenskaperna: underlag som bokföringen kräver bifogas i
+och appen skriver aldrig till Fortnox
+([ADR 0018](adr/0018-appen-skriver-aldrig-till-fortnox.md)). En verifikation som kärnan har
+validerat och Emil godkänt köas och exporteras som SIE-fil, som Emil läser in i Fortnox.
+Appen är aldrig master för räkenskaperna: underlag som bokföringen kräver ska finnas i
 Fortnox ([ADR 0015](adr/0015-appen-ar-aldrig-master.md)).
 
 ## Principer för agentgraferna
@@ -46,11 +48,11 @@ Fortnox ([ADR 0015](adr/0015-appen-ar-aldrig-master.md)).
 
 | Graf | Startar när | Oåterkalleligt steg |
 |---|---|---|
-| Underlag till verifikation | nytt underlag i inkorgen | bokföring i Fortnox |
-| Bankavstämning | nya bankrader | bokföring av matchningar |
+| Underlag till verifikation | nytt underlag i inkorgen | export till SIE |
+| Bankavstämning | nya bankrader | export av matchningar till SIE |
 | Momsrapport | momsperiodens slut | inget; deklarationen lämnas hos Skatteverket |
-| Periodbokslut | månadens eller kvartalets slut | låsning av perioden |
-| Årsbokslut | räkenskapsårets slut | låsning av året |
+| Periodbokslut | månadens eller kvartalets slut | export till SIE; Emil låser perioden i Fortnox |
+| Årsbokslut | räkenskapsårets slut | export till SIE; Emil låser året i Fortnox |
 
 ## Multi-tenant
 

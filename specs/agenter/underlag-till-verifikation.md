@@ -16,13 +16,13 @@ ensam: false
 
 Nytt underlag i inkorgen → extraktion i karantän → kontering → kärnan validerar
 (med strukturerade fel tillbaka, högst några varv) → förslag → Emils godkännande
-→ outbox. Klar när evals visar mätt träffsäkerhet och grafen körts i skuggläge en
+→ kön för SIE-export. Klar när evals visar mätt träffsäkerhet och grafen körts i skuggläge en
 månad.
 
 ## Checklista
 
 - Vem: Emil, via inkorgen.
-- Oåterkalleligt: bokföring i Fortnox, sist och bakom godkännande.
+- Oåterkalleligt: inget i appen. Export till SIE ligger sist, bakom godkännande.
 - Test: evals mot facit ur SIE-historiken; adversariella underlag ska flaggas.
 
 ## Öppna frågor
