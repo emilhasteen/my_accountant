@@ -16,19 +16,31 @@ _CLOCK_DIFFERENCE = 60
 _METADATA = "/.well-known/oauth-protected-resource"
 
 
+def _path(tenant_id: UUID | None) -> str:
+    return f"/bolag/{tenant_id}/mcp" if tenant_id else "/alla-bolag/mcp"
+
+
+def metadata_path(tenant_id: UUID | None) -> str:
+    """Where a client reads how to log in, before it has a token."""
+    return _METADATA + _path(tenant_id)
+
+
 class TokenVerifier:
-    """Says who a token belongs to. A token is only good for the company it was issued for."""
+    """Says who a token belongs to. A token is only good for the address it was issued for.
+
+    That is one company, or with ``None`` the calendars of all companies (ADR 0016).
+    """
 
     def __init__(self, settings: Settings) -> None:
         self.issuer = settings.auth_issuer
         self._base_url = settings.api_base_url
         self._keys = _Keys(settings.auth_jwks_url)
 
-    def resource(self, tenant_id: UUID) -> str:
-        """The address that a token for the company must be issued for."""
-        return f"{self._base_url}/bolag/{tenant_id}/mcp"
+    def resource(self, tenant_id: UUID | None) -> str:
+        """The address that a token must be issued for."""
+        return self._base_url + _path(tenant_id)
 
-    def metadata(self, tenant_id: UUID) -> dict[str, object]:
+    def metadata(self, tenant_id: UUID | None) -> dict[str, object]:
         """Where to log in (RFC 9728). It is the same whether or not the company exists."""
         return {
             "resource": self.resource(tenant_id),
@@ -36,7 +48,7 @@ class TokenVerifier:
             "bearer_methods_supported": ["header"],
         }
 
-    def subject(self, authorization: str | None, tenant_id: UUID) -> str:
+    def subject(self, authorization: str | None, tenant_id: UUID | None) -> str:
         """The user behind an ``Authorization`` header, or a 401."""
         scheme, _, token = (authorization or "").partition(" ")
         token = token.strip()
@@ -59,8 +71,8 @@ class TokenVerifier:
             ) from None
         return claims["sub"]
 
-    def _login_needed(self, tenant_id: UUID, detail: str, error: str = "") -> ApiError:
-        where = f"{self._base_url}{_METADATA}/bolag/{tenant_id}/mcp"
+    def _login_needed(self, tenant_id: UUID | None, detail: str, error: str = "") -> ApiError:
+        where = f"{self._base_url}{metadata_path(tenant_id)}"
         challenge = f'Bearer resource_metadata="{where}"{error}'
         return ApiError(401, "LOGIN_NEEDED", detail, {"WWW-Authenticate": challenge})
 

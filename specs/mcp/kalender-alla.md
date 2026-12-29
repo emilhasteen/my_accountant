@@ -1,7 +1,7 @@
 ---
 id: mcp/kalender-alla
 titel: Lista och klarmarkera alla bolags aktiviteter på en gång via Claude
-status: klar för bygg
+status: byggd
 beroenden: [mcp/kalender, mcp/server, api/grund]
 äger:
   - src/my_accountant/mcp/all_companies.py
