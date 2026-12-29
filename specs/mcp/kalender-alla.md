@@ -56,8 +56,9 @@ chatt. Listan visar bara kalendern. Bokföring, ärenden och företagsprofiler g
 - `klarmarkera(rader, klar)`: som i `mcp/kalender`, med rader från flera bolag i samma
   anrop. Koden räknas fram ur bolaget också, så raden avgör vilket bolag som gäller. Den
   söks bara bland bolag där användaren har en roll. Alla rader prövas innan något ändras:
-  är en kod okänd, eller är användaren bara läsare i något av bolagen, ändras inget och
-  svaret säger varför. Varje bolag skrivs i sin egen `tenant_session`, svaret anger bolag
+  är en kod okänd, är användaren bara läsare i något av bolagen, eller ångras en avstämning
+  som är godkänd (`RECONCILED` i `mcp/avstamning-i-kalendern`), ändras inget och svaret säger
+  varför. Varje bolag skrivs i sin egen `tenant_session`, svaret anger bolag
   för varje ändrad rad, och samma `anrop_id` kan skickas igen om något avbröts.
 - Inget verktyg tar tenant-id.
 

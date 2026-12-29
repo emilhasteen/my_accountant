@@ -45,6 +45,7 @@ from my_accountant.mcp.calendar_tools import (
     View,
     ViewQuery,
     now,
+    reconciled,
     shown_row,
 )
 from my_accountant.mcp.server import READS, WRITES, CallId, call_all_companies
@@ -194,7 +195,7 @@ class _Companies:
         attempt = Attempt(self.access.tokens.issuer, self.subject, key, fingerprint)
         answers = [
             self._mark_in(tenant_id, own, done, attempt)
-            for tenant_id, own in self._by_company(wanted, attempt).items()
+            for tenant_id, own in self._by_company(wanted, done, attempt).items()
         ]
         order = {code: number for number, code in enumerate(wanted)}
         return {
@@ -205,8 +206,11 @@ class _Companies:
             for part in ("andrade", "oforandrade")
         }
 
-    def _by_company(self, codes: Sequence[str], attempt: Attempt) -> dict[UUID, list[str]]:
+    def _by_company(
+        self, codes: Sequence[str], done: bool, attempt: Attempt
+    ) -> dict[UUID, list[str]]:
         """Which company each code belongs to, if all of them can be marked."""
+        approved: list[Refusal] = []
         owners: dict[str, list[_Company]] = {code: [] for code in codes}
         outcome = "Inget är ändrat"
         for tenant_id in self.tenant_ids():
@@ -214,7 +218,8 @@ class _Companies:
                 if company is None:
                     continue
                 # This also refuses a key that was used for something else.
-                if attempt.saved_answer(conn) is not None:
+                answered = attempt.saved_answer(conn) is not None
+                if answered:
                     outcome = _PARTLY
                 try:
                     rows = CompanyCalendar(conn, self.now).rows()
@@ -224,6 +229,12 @@ class _Companies:
                 for row in rows:
                     if row.code in owners:
                         owners[row.code].append(company)
+                        # What was undone before the approval answers as it did then.
+                        if row.is_reconciled and not done and not answered:
+                            refusal = reconciled(row)
+                            approved.append(
+                                Refusal(refusal.code, f"{company.name}: {refusal.message}")
+                            )
         problems = [
             Refusal(CalendarProblem.AMBIGUOUS_ROW, f"koden {code} gäller flera aktiviteter")
             if found
@@ -237,6 +248,10 @@ class _Companies:
         readable = sorted({c.name for c in companies if c.role is not Role.MANAGER})
         if readable:
             raise _read_only(", ".join(readable), outcome)
+        if approved:
+            raise CalendarRefused(
+                *approved, hint=f". Det görs i bolagets egen anslutning. {outcome}"
+            )
         by_company: dict[UUID, list[str]] = {}
         for code, company in zip(owners, companies, strict=True):
             by_company.setdefault(company.tenant_id, []).append(code)
@@ -351,7 +366,8 @@ async def show_calendars_tool(
     Visa svaret som en tabell och inget mer, i samma ordning och med samma nummer:
     | Nr | Bolag | Aktivitet | Period | Sista dag | Status |
     Visa aldrig kod, men behåll den: klarmarkera behöver den. Finns ordinarie_dag är
-    sista_dag en egen dag: skriv den ordinarie dagen inom parentes. Skriv under tabellen
+    sista_dag en egen dag: skriv den ordinarie dagen inom parentes. Skriv avstamningar, t.ex.
+    "2 av 3 klara", efter status, och säg vilka månader som står i ej_avstamda. Skriv under tabellen
     vilka bolag som står i utan_kalender och vad som saknas. Det läggs in i det bolagets
     egen anslutning. Säg också till om beraknade_rakenskapsar inte är tom för ett bolag: de
     åren finns inte i Fortnox.

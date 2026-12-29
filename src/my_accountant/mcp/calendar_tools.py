@@ -110,6 +110,15 @@ def _refuse(code: CalendarProblem, message: str) -> CalendarRefused:
     return CalendarRefused(Refusal(code, message))
 
 
+def reconciled(row: Row) -> Refusal:
+    """Why a reconciliation cannot be undone in the calendar."""
+    return Refusal(
+        CalendarProblem.RECONCILED,
+        f"avstämningen för {row.period} är godkänd. Ta tillbaka godkännandet med"
+        " godkann_avstamning i stället",
+    )
+
+
 def _incomplete(problems: Mapping[Fact, str]) -> CalendarRefused:
     return CalendarRefused(
         *(
@@ -319,6 +328,11 @@ class Row:
     def key(self) -> tuple[str, str]:
         return self.kind, self.period
 
+    @property
+    def is_reconciled(self) -> bool:
+        """Done because everything is approved, so it cannot be undone here."""
+        return self.reconciliations is not None and self.reconciliations.approved is not None
+
 
 @dataclass(frozen=True, slots=True)
 class View:
@@ -413,13 +427,8 @@ class CompanyCalendar:
         self._lock()
         rows = self._find(codes)
         changed = [row for row in rows if (row.mark is not None) != done]
-        for row in changed:
-            if row.reconciliations and row.reconciliations.approved:
-                raise _refuse(
-                    CalendarProblem.RECONCILED,
-                    f"avstämningen för {row.period} är godkänd. Ta tillbaka godkännandet med"
-                    " godkann_avstamning i stället",
-                )
+        if approved := [row for row in changed if row.is_reconciled]:
+            raise CalendarRefused(*map(reconciled, approved))
         for row in changed:
             self._add("calendar_marks", by, kind=row.kind, period=row.period, done=done)
         after = {row.key: row for row in self.rows()}

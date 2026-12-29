@@ -58,6 +58,9 @@ godkänt månadens avstämningar.
   ur avstämningarna vid varje anrop och sparas inte i kalendern.
 - Emil kan klarmarkera den ändå. Svaret säger då vad som inte är avstämt. Den
   klarmarkeringen gäller tills Emil ångrar den, även om ett underlag ändras.
+- En reskontra som börjar innan bokföringsmetoden är känd nekas när den läggs in
+  (`INCOMPLETE_PROFILE`), så att en saknad uppgift aldrig stoppar resten av kalendern. Inget
+  konto kan börja före bolagets första uppgift (`INVALID_DATE`).
 - En aktivitet som är klar för att allt är godkänt kan inte ångras i kalendern. Felet
   `RECONCILED` hänvisar till `godkann_avstamning`, så att kalendern och avstämningen aldrig
   säger olika saker.
