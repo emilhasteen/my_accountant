@@ -1,7 +1,7 @@
 ---
 id: karna/avstamning
 titel: Avstämning av bankkonton och reskontror mot bokföringen
-status: utkast
+status: klar för bygg
 beroenden: [karna/pengar, karna/konton, karna/perioder]
 äger:
   - src/my_accountant/ledger/reconciliation.py
@@ -74,8 +74,3 @@ och utan I/O. Ingen LLM räknar.
 - Att föreslå verifikationer för rader som saknas i bokföringen (`agenter/fler-grafer`).
 - Konton i utländsk valuta. De avvisas.
 - Att peka ut vilken faktura som gör att reskontran skiljer sig från kontot.
-
-## Öppna frågor
-
-1. Hur djupt stäms banken av? A) saldot, och rad för rad så att avvikelsen får en
-   förklaring (rekommenderas), B) bara saldot.

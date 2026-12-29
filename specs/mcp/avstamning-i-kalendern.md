@@ -1,7 +1,7 @@
 ---
 id: mcp/avstamning-i-kalendern
 titel: Månadens avstämning som aktivitet i kalendern
-status: utkast
+status: klar för bygg
 beroenden: [mcp/avstamning, mcp/kalender, mcp/kalender-alla]
 äger:
   - src/my_accountant/ledger/calendar.py
@@ -41,6 +41,9 @@ godkänt månadens avstämningar.
 ## Gränssnitt
 
 - `ActivityKind.RECONCILIATION`, "avstämning". `period` är månaden som stäms av, som `2027-01`.
+- Sista dagen är den sista dagen i månaden efter. Det är före momsen för bolag under
+  40 mnkr, som förfaller tidigast den 12:e i andra månaden efter (SFL 26 kap. 26 §). Ett
+  bolag som behöver bli klart tidigare sätter en egen dag per tillfälle.
 - Aktiviteten finns från den första månaden som bolagets avstämningskonton gäller. Ett bolag
   utan avstämningskonton har den inte, och ingen annan kalender ändras.
 - En aktivitet per månad, inte en per konto. Sparkonton som stäms av varje kvartal eller år
@@ -58,9 +61,3 @@ godkänt månadens avstämningar.
 
 - Påminnelser utanför kalendern.
 - Att starta avstämningen automatiskt.
-
-## Öppna frågor
-
-1. När ska månaden senast vara avstämd? A) sista dagen i månaden efter
-   (rekommenderas: före momsen för bolag under 40 mnkr, som förfaller den 12:e i andra
-   månaden efter), B) den 10:e i månaden efter, C) en egen dag per bolag.

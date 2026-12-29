@@ -3,8 +3,19 @@ Egenskap: Månadens avstämning finns i kalendern
 
   Scenario: Avstämningen återkommer varje månad
     Givet ett bolag som stämmer av 1930 varje månad från "2027-01-01"
-    När kalendern för januari till mars 2027 visas
-    Så finns en "avstämning" för var och en av de tre månaderna
+    När kalendern för "2027-01-01" till "2027-04-30" visas
+    Så finns en "avstämning" för "2027-01", "2027-02" och "2027-03"
+
+  Abstrakt Scenario: Månaden ska vara avstämd sista dagen i nästa månad
+    Givet ett bolag som stämmer av 1930 varje månad från "2027-01-01"
+    När aktiviteten "avstämning" för "<månad>" beräknas
+    Så är sista dagen "<datum>"
+
+    Exempel:
+      | månad   | datum      |
+      | 2027-01 | 2027-02-28 |
+      | 2027-03 | 2027-04-30 |
+      | 2027-12 | 2028-01-31 |
 
   Scenario: Aktiviteten blir klar när allt är godkänt
     Givet att två av tre avstämningar för januari är godkända

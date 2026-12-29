@@ -1,7 +1,7 @@
 ---
 id: minne/avstamningar
 titel: Avstämningskonton, utdrag och godkända avstämningar per bolag
-status: utkast
+status: klar för bygg
 beroenden: [karna/avstamning, data/schema, minne/foretagsprofil, minne/arenden]
 äger:
   - src/my_accountant/memory/reconciliations.py
@@ -57,7 +57,8 @@ vad avvikelsen berodde på och vem som godkände.
   `CHANGED`, och perioden måste godkännas igen. En avvikelse utan förklaring kan inte
   godkännas (`UNEXPLAINED_DIFFERENCE`).
 - En förklaring kan peka på ett ärende med dess `number` i `minne/arenden`.
-- Bokföringens sida är huvudbokens rader för kontot. De sparas som ett inläst utdrag och
+- Bokföringens sida är huvudbokens rader för kontot, som Emil tar ut som en fil ur Fortnox
+  tills hämtningen finns. De sparas som ett inläst utdrag och
   skrivs aldrig i kopian av Fortnox, som bara hämtningen skriver.
 - Bankens kontonummer sparas inte, bara namnet som Emil har gett kontot.
 - Inget skrivs till Fortnox.
@@ -67,9 +68,3 @@ vad avvikelsen berodde på och vem som godkände.
 - Originalfilerna. Bara det tolkade innehållet och filens namn sparas.
 - Bokföringens sida ur kopian. När `fortnox/hamtning` har ingående balanser läggs kopian
   till som källa, och inläst huvudbok behövs inte längre.
-
-## Öppna frågor
-
-1. Var kommer bokföringens siffror ifrån innan Fortnox är kopplat? A) Emil tar ut
-   huvudboken för kontot ur Fortnox och lägger in den som en fil, och hämtningen tar över
-   när den finns (rekommenderas), B) avstämningen väntar på `fortnox/hamtning`.

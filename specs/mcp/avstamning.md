@@ -1,7 +1,7 @@
 ---
 id: mcp/avstamning
 titel: Läs in kontoutdrag och reskontror och stäm av dem via Claude
-status: utkast
+status: klar för bygg
 beroenden: [minne/avstamningar, mcp/lasverktyg, mcp/onboarding]
 äger:
   - src/my_accountant/mcp/reconciliation_tools.py
@@ -55,7 +55,7 @@ inte visas raderna som skiljer, och Emil förklarar eller gör ett ärende av de
 
 ### Filerna
 
-- Claude läser filen, oavsett om den är PDF, Excel eller CSV, och skickar raderna. Servern tar
+- Emil lägger filen i chatten. Claude läser den, oavsett om den är PDF, Excel eller CSV, och skickar raderna. Servern tar
   inte emot filer. Då behövs ingen särskild tolkning per bank eller program.
 - Claude kan läsa fel. Därför sparas ett underlag bara om det går ihop på öret:
   ingående saldo, alla rader och utgående saldo, och saldot på varje rad när det finns i
@@ -79,9 +79,3 @@ inte visas raderna som skiljer, och Emil förklarar eller gör ett ärende av de
 - Uppladdning av filer till servern.
 - Att föreslå eller bokföra det som saknas (`agenter/fler-grafer`).
 - Kreditkortsfakturor (`karna/kortfaktura`).
-
-## Öppna frågor
-
-1. Hur kommer filerna in? A) Emil lägger dem i chatten, Claude läser dem och servern
-   kontrollerar att allt går ihop (rekommenderas), B) Emil laddar upp dem på en egen sida och
-   servern läser dem, med en tolkning per bank och program.
