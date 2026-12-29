@@ -1,7 +1,7 @@
 ---
 id: karna/avstamning
 titel: Avstämning av bankkonton och reskontror mot bokföringen
-status: klar för bygg
+status: byggd
 beroenden: [karna/pengar, karna/konton, karna/perioder]
 äger:
   - src/my_accountant/ledger/reconciliation.py
