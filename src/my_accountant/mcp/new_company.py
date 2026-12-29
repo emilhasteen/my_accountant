@@ -70,7 +70,7 @@ class Creator:
         if tenant_id in own:
             return self._answer(tenant_id, own[tenant_id], name)
         for existing in own.values():
-            if existing.casefold() == name.casefold():
+            if " ".join(existing.split()).casefold() == name.casefold():
                 raise ApiError(409, "COMPANY_EXISTS", f"du har redan en roll i bolaget {existing}")
         login = Auth0(self.settings.login_url, self.settings.client_id, self.settings.client_secret)
         login.add_address(self.access.tokens.resource(tenant_id), name)

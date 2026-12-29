@@ -75,7 +75,9 @@ class Auth0:
         response = client.post(path, json={**who, "allow_all_scopes": True})
         if response.status_code != 409:
             _content(response, "behörigheten för Claude")
-        elif not _content(client.get(path, params=who), "behörigheten för Claude"):
+            return
+        found = _content(client.get(path, params=who), "behörigheten för Claude")
+        if not any(grant.get("allow_all_scopes") for grant in found):
             raise _refused("behörigheten för Claude, som redan finns med andra inställningar")
 
 
