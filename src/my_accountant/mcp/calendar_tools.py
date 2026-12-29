@@ -418,7 +418,7 @@ class CompanyCalendar:
                 raise _refuse(
                     CalendarProblem.RECONCILED,
                     f"avstämningen för {row.period} är godkänd. Ta tillbaka godkännandet med"
-                    " godkann_avstamning i stället, så öppnas den här",
+                    " godkann_avstamning i stället",
                 )
         for row in changed:
             self._add("calendar_marks", by, kind=row.kind, period=row.period, done=done)
@@ -583,7 +583,7 @@ class CompanyCalendar:
 
     def _own_kind(self, name: str) -> str:
         # The company's own first: it can have been there before what now has the same name.
-        named = (k for k, own in self._custom.items() if _same(own[-1].name) == _same(name))
+        named = (k for k, own in self._custom.items() if own and _same(own[-1].name) == _same(name))
         kind = next(named, None) or self._kind(name)
         if kind == ActivityKind.RECONCILIATION:
             raise _refuse(

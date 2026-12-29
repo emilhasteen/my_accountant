@@ -257,17 +257,22 @@ class ReconciliationStore:
         self, accounts: Sequence[ReconciliationAccount], month: Period
     ) -> tuple[ReconciliationAccount, ...]:
         end = _month_end(month)
-        if self._years:
-            first, last = self._years[0], self._years[-1]
-            began = first.deviation != YearDeviation.STARTED or first.start <= end
-            ceased = last.deviation == YearDeviation.CEASED and last.end < end.replace(day=1)
-            if not began or ceased:
-                return ()  # There was no business to reconcile.
-        there = [account for account in accounts if account.valid_from <= end]
+        in_business = [self._in_business(account) for account in accounts]
+        there = [account for account in in_business if account and account.valid_from <= end]
         method = AccountingMethod.ACCRUAL
         if any(account.kind != AccountKind.BANK for account in there):
             method = self._method(end)
-        return tuple(due_accounts(there, month, self._years, method))
+        due = {account.id for account in due_accounts(there, month, self._years, method)}
+        return tuple(account for account in accounts if account.id in due)
+
+    def _in_business(self, account: ReconciliationAccount) -> ReconciliationAccount | None:
+        """The account from the first day of the business to its last, if it applied then."""
+        start, end = account.valid_from, account.valid_to
+        if self._years and self._years[0].deviation == YearDeviation.STARTED:
+            start = max(start, self._years[0].start)
+        if self._years and self._years[-1].deviation == YearDeviation.CEASED:
+            end = min(end or date.max, self._years[-1].end)
+        return None if end and end < start else replace(account, valid_from=start, valid_to=end)
 
     def _method(self, day: date) -> AccountingMethod:
         profile = self._once("profile", ProfileStore(self._conn).current)
@@ -484,7 +489,8 @@ class ReconciliationStore:
                 if year is None:
                     raise ValueError(f"räkenskapsåret för {month} saknas")
                 start = year.start
-        return max(start, account.valid_from), min(end, account.valid_to or end)
+        there = self._in_business(account) or account
+        return max(start, there.valid_from), min(end, there.valid_to or end)
 
     # --- What a person decides ---
 

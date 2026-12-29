@@ -1292,6 +1292,52 @@ def test_nothing_is_reconciled_before_the_first_financial_year(a: Company) -> No
     assert a.row("avstämning", "2027-12")["avstamningar"] == "0 av 2 klara"
 
 
+def test_the_first_and_last_reconciliations_follow_the_days_of_the_company(a: Company) -> None:
+    a.reconciles("1930")
+    a.reconciles("1940", interval="kvartal")
+    only = FinancialYear(
+        date(2027, 2, 15), date(2027, 12, 31), CompanyForm.AB, YearDeviation.STARTED
+    )
+    a.fetch_years(only)
+    a.today("2027-12-10")
+    shown = {
+        month: [
+            (row["konton"][0], row["fran"], row["per"])
+            for row in a.claude.use("visa_avstamning", period=month)["rader"]
+        ]
+        for month in ("2027-01", "2027-02", "2027-03")
+    }
+    assert shown == {
+        "2027-01": [],
+        "2027-02": [("1930", "2027-02-15", "2027-02-28")],
+        "2027-03": [("1930", "2027-03-01", "2027-03-31"), ("1940", "2027-02-15", "2027-03-31")],
+    }
+
+
+def test_a_company_that_ceases_within_a_quarter_has_a_last_reconciliation(a: Company) -> None:
+    a.reconciles("1940", interval="kvartal")
+    a.fetch_years(
+        FinancialYear(date(2027, 1, 1), date(2027, 2, 28), CompanyForm.AB, YearDeviation.CEASED)
+    )
+    assert a.days("avstämning") == ["2027-03-31"]
+    [last] = a.claude.use("visa_avstamning")["rader"]
+    assert (last["fran"], last["per"]) == (START, "2027-02-28")
+    a.read_in("1940", "bank")
+    a.read_in("1940", "bokföring")
+    a.approve("1940", "2027-02")
+    assert a.row("avstämning", "2027-02")["status"] == "klar"
+
+
+def test_an_activity_added_by_mistake_does_not_stop_the_others(a: Company) -> None:
+    a.add("Misstaget")
+    a.end("Misstaget", START)
+    a.add("En annan")
+    assert a.edit("En annan", "2027-06-01", namn="Den andra")["aktivitet"] == "Den andra"
+    with pytest.raises(ToolFailed) as caught:
+        a.end("moms", "2027-06-01")
+    assert codes(caught.value) == ["STATUTORY_ACTIVITY"]
+
+
 def test_nothing_is_reconciled_after_the_company_has_ceased(a: Company) -> None:
     a.reconciles("1930")
     a.reconciles("1940", interval="år")
