@@ -264,6 +264,8 @@ def _(ctx: Ctx, difference: str, case: int | None = None) -> None:
     if case:
         ctx.add_cases(case)
         ctx.explain(case_number=case)
+        explanation = ctx.get().explanation
+        assert explanation is not None and explanation.case_number == case
 
 
 @given("en avstämning i tenant A")
@@ -351,6 +353,9 @@ def _(ctx: Ctx) -> None:
 def _(ctx: Ctx) -> None:
     assert ctx.seen is not None and ctx.seen.result is not None
     assert ctx.seen.result.difference == kr("150,00")
+    unmatched = getattr(ctx.seen.result, "unmatched", None)
+    assert isinstance(unmatched, Unmatched)
+    assert [r.text for r in unmatched.in_bank] == ["första", "sista"]
 
 
 @then(parsers.parse('är statusen "{status}"'))
@@ -552,7 +557,35 @@ def test_an_account_can_be_replaced_and_a_mistake_disappears(ctx: Ctx) -> None:
     assert mistake not in [a.id for a in ctx.use(lambda s: s.accounts())]
 
 
+def test_an_end_cannot_be_moved_into_the_days_of_another_account(ctx: Ctx) -> None:
+    first = ctx.add_account()
+    ctx.use(lambda s: s.end_account(first, day("2027-06-30"), "Emil"))
+    ctx.add_account(valid_from=day("2027-07-01"))
+    code = ctx.refused(lambda s: s.end_account(first, day("2027-12-31"), "Emil"))
+    assert code == RefusalCode.ACCOUNT_TAKEN
+    ctx.use(lambda s: s.end_account(first, day("2027-05-31"), "Emil"))
+    assert len(ctx.use(lambda s: s.due(Period(2027, 7)))) == 1
+
+
 # --- Invariants ---
+
+
+def test_an_approved_reconciliation_keeps_its_figures(ctx: Ctx) -> None:
+    deposit, late = row("2027-01-10", "300,00"), row("2027-01-31", "-50,00")
+    paid = (row("2027-01-10", "100,00"), row("2027-01-10", "200,00"))
+    ctx.add_account()
+    ctx.bank(january(deposit))
+    ctx.book(january(*paid, late))
+    ctx.use(lambda s: s.pair(ctx.account, JANUARY, Group((deposit,), paid), "Emil"))
+    ctx.explain()
+    ctx.approve()
+    before = ctx.get()
+    assert before.status == Status.APPROVED
+    # The next month takes over what was unmatched, and changes nothing here.
+    ctx.bank(february(row("2027-02-01", "-50,00"), opening="300,00"))
+    ctx.book(february(opening="250,00"))
+    assert ctx.get(FEBRUARY).status == Status.BALANCED
+    assert ctx.get() == before
 
 
 @pytest.mark.parametrize("table", TABLES)

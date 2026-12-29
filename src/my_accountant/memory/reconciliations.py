@@ -192,13 +192,7 @@ class ReconciliationStore:
         account = ReconciliationAccount(
             str(new_id), kind, name.strip(), tuple(accounts), interval, valid_from
         )
-        for other in self.accounts():
-            shared = set(other.accounts) & set(account.accounts)
-            if shared and (other.valid_to is None or other.valid_to >= valid_from):
-                numbers = ", ".join(str(number.value) for number in shared)
-                raise ReconciliationRefused(
-                    RefusalCode.ACCOUNT_TAKEN, f"{numbers} stäms redan av i {other.name}"
-                )
+        self._require_free(account)
         self._add(
             "reconciliation_accounts",
             by,
@@ -215,7 +209,22 @@ class ReconciliationStore:
         """Stop after a day. If it is before the first one, the account was a mistake."""
         self._lock()
         account = self._account(account_id)
+        if last_day >= account.valid_from:
+            self._require_free(replace(account, valid_to=last_day))
         self._add("reconciliation_account_ends", by, account_id=UUID(account.id), last_day=last_day)
+
+    def _require_free(self, account: ReconciliationAccount) -> None:
+        """Refuse an account in the ledger that something else reconciles on the same days."""
+        for other in self.accounts():
+            shared = set(other.accounts) & set(account.accounts)
+            overlaps = (other.valid_to is None or other.valid_to >= account.valid_from) and (
+                account.valid_to is None or account.valid_to >= other.valid_from
+            )
+            if other.id != account.id and shared and overlaps:
+                numbers = ", ".join(str(number.value) for number in shared)
+                raise ReconciliationRefused(
+                    RefusalCode.ACCOUNT_TAKEN, f"{numbers} stäms redan av i {other.name}"
+                )
 
     def due(self, month: Period) -> tuple[ReconciliationAccount, ...]:
         """What is to be reconciled as of the end of the month."""
