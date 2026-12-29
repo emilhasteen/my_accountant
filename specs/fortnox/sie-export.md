@@ -1,8 +1,8 @@
 ---
 id: fortnox/sie-export
 titel: Exportera godkända verifikationer som SIE-fil
-status: utkast
-beroenden: [data/schema, api/grund, minne/foretagsprofil, mcp/server]
+status: klar för bygg
+beroenden: [data/schema, api/grund, api/webbinloggning, minne/foretagsprofil, mcp/server, fortnox/hamtning]
 äger:
   - src/my_accountant/fortnox/sie_export.py
   - src/my_accountant/mcp/sie_export_tools.py
@@ -45,12 +45,28 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 - Ett tecken som inte finns i CP437 stoppar aldrig exporten tyst: svaret säger vad som har
   bytts ut och i vilken verifikation.
 - En fil gäller ett bolag och ett räkenskapsår.
-- Verifikationens text i filen har en kort referens som är unik i bolaget. Hämtningen
-  känner igen den och anropar `Outbox.confirm` med numret från Fortnox.
+- Verifikationerna får serien `A` och inget nummer. Fortnox sätter numret.
+- Räkenskapsår och låsta perioder kommer ur kopian. Har inget hämtats blir felet
+  `NOT_FETCHED`. En verifikation vars period har låsts efter godkännandet följer inte med,
+  och svaret säger vilken och varför.
+- Emil får en länk från Claude. Den öppnas i webbläsaren, kräver inloggning och rollen
+  ansvarig i bolaget, och slutar gälla efter 15 minuter. Filen skickas aldrig som text i
+  chatten, där teckentabellen kan gå förlorad.
+- Verifikationens text i filen slutar med en kort referens i vanliga parenteser, unik i
+  bolaget. Hakparenteser används aldrig i filen: `[` och `]` blir `(` och `)`. Texten är
+  högst 100 tecken med referensen, och det är beskrivningen som kortas. Hämtningen känner
+  igen referensen och anropar `Outbox.confirm` med numret från Fortnox.
 - En export sparas: vilka verifikationer, vem och när. Samma export kan hämtas igen och är
   då samma fil, byte för byte. En verifikation som redan är exporterad följer inte med i
   nästa fil om Emil inte ber om det.
+- En exporterad verifikation som inte har dykt upp i Fortnox visas som väntande, med
+  dagen den exporterades, tills Emil säger att den ska bort. Raden i kön tas aldrig bort
+  utan markeras som återkallad, med vem och när (BFL 5 kap. 11 §).
+- Svaret påminner om att en import i Fortnox bara går att ångra tills något annat har
+  bokförts i serie A.
 - Finns samma referens två gånger i Fortnox får Emil veta det. Appen rättar inget.
+- Appen räknar inte med att Fortnox stoppar något eller förklarar vad som är fel. Låsta
+  perioder, balans och konton kontrolleras därför innan filen skapas.
 - Svaret räknar upp verifikationerna, summan och de underlag Emil ska bifoga i Fortnox.
 
 ## Utanför
@@ -58,19 +74,15 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 - Att läsa SIE-filer och jämföra dem med Fortnox (`fortnox/sie-avstamning`).
 - Att exportera hela bokföringen till revisorn. Den filen tar Emil ut ur Fortnox.
 
-## Öppna frågor
+## Prov i ett testbolag i Fortnox (2026-12-29)
 
-1. Hur får du filen? A) en länk från Claude som kräver inloggning och slutar gälla efter
-   en kort tid (rekommenderas), B) som text i chatten, som du själv sparar. B riskerar fel
-   teckentabell och därmed fel å, ä och ö.
-2. Vilken serie? A) en egen serie för det som kommer från appen (rekommenderas, då går det
-   alltid att ångra en import som inget annat bokförts efter), B) samma serier som i dag.
-3. Vad ska hända med en exporterad verifikation som inte har dykt upp i Fortnox?
-   A) den visas som väntande tills du säger att den ska bort (rekommenderas), B) den följer
-   med i nästa fil automatiskt.
-4. Att verifiera i ett testbolag i Fortnox: att typ 4I tas emot, om Fortnox sätter numret
-   när det saknas i filen, att texten med referensen kommer med, och vad som händer med en
-   låst period.
-5. Kön tar bara emot verifikationer inom räkenskapsår som har hämtats från Fortnox. Ska
-   exporten vänta på `fortnox/hamtning`? A) ja (rekommenderas), B) nej, åren tas ur en
-   SIE-fil från Fortnox så länge.
+- Bekräftat i SIE-exporter ur testbolaget: typ 4I med serie A och tomt nummer går in, och
+  Fortnox sätter nästa nummer i serien. Fyra verifikationer i samma fil kom in med exakt
+  samma konton, belopp, datum och text, även å, ä, ö, öresbelopp och en text på 100 tecken
+  med hel referens. `[TEST05]` hade blivit `(TEST05)`.
+- En inläst fil är inte bokförd förrän importen har slutförts i Fortnox. Svaret till Emil
+  säger det, och att kontrollera att numren syns i serie A.
+- Fortnox felmeddelande vid en stoppad fil är generellt. Varför två testfiler stoppades är
+  inte utrett. Båda hade hakparenteser, som appen aldrig skriver.
+- Inte provat: om Fortnox stoppar en låst period eller samma fil två gånger. Appen bygger
+  inte på det.
