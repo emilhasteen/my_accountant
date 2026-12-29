@@ -7,15 +7,18 @@ beroenden: [mcp/avstamning, mcp/kalender, mcp/kalender-alla]
   - src/my_accountant/ledger/calendar.py
   - src/my_accountant/mcp/calendar_tools.py
   - src/my_accountant/mcp/reconciliation_tools.py
+  - src/my_accountant/memory/reconciliations.py
   - tests/ledger/test_calendar.py
   - tests/mcp/test_calendar_tools.py
   - tests/mcp/test_all_companies.py
   - tests/mcp/test_reconciliation_tools.py
+  - tests/memory/test_reconciliations.py
 kontext:
   - specs/karna/kalender.md
   - specs/mcp/kalender.md
   - specs/mcp/kalender-alla.md
   - specs/mcp/avstamning.md
+  - specs/minne/avstamningar.md
 ensam: true
 ---
 
@@ -50,12 +53,20 @@ godkänt månadens avstämningar.
   ingår i rätt månad.
 - `visa_kalender` visar hur många avstämningar som är godkända, till exempel "2 av 3 klara",
   och vad som saknas. Listan för alla bolag visar bara antalet, inga saldon eller konton.
-- När det sista kontot för månaden godkänns markeras aktiviteten som klar, med den som
-  godkände. Tas ett godkännande tillbaka, eller ändras ett underlag, blir den öppen igen.
-- Emil kan klarmarkera den ändå. Svaret säger då vad som inte är avstämt.
+- När det sista kontot för månaden godkänns blir aktiviteten klar, med den som godkände. Tas
+  ett godkännande tillbaka, eller ändras ett underlag, blir den öppen igen. Det räknas fram
+  ur avstämningarna vid varje anrop och sparas inte i kalendern.
+- Emil kan klarmarkera den ändå. Svaret säger då vad som inte är avstämt. Den
+  klarmarkeringen gäller tills Emil ångrar den, även om ett underlag ändras.
+- En aktivitet som är klar för att allt är godkänt kan inte ångras i kalendern. Felet
+  `RECONCILED` hänvisar till `godkann_avstamning`, så att kalendern och avstämningen aldrig
+  säger olika saker.
 - Den kan få en egen dag och ärenden som andra aktiviteter. Den avslutas genom att
   avstämningskontona avslutas, inte med `avsluta_aktivitet`.
-- Momsaktiviteten visar om en månad i momsperioden inte är avstämd. Det hindrar inget.
+- Momsaktiviteten visar vilka avslutade månader i momsperioden som inte är godkända, även
+  när Emil har klarmarkerat dem ändå. Det hindrar inget.
+- Lagret läser ett bolags underlag en gång per anrop, så att kalendern inte blir långsammare
+  för varje månad som går. `add_account` får en sista dag (`minne/avstamningar`).
 
 ## Utanför
 

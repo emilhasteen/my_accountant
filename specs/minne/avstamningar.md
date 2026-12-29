@@ -51,13 +51,16 @@ vad avvikelsen berodde på och vem som godkände.
 - `accounts()`, `add_account(...)` och `end_account(id, last_day, by)`. Ett bokföringskonto
   kan bara höra till ett avstämningskonto åt gången (`ACCOUNT_TAKEN`). Byte av intervall är
   att avsluta och lägga till ett nytt. Ett konto som lades in av misstag avslutas före sin
-  första dag och försvinner då ur listan.
+  första dag och försvinner då ur listan. `add_account` tar också en sista dag, så att ett
+  konto för en tidigare period kan läggas in före ett som redan finns (rättas av
+  `mcp/avstamning-i-kalendern`).
 - Ett konto som avslutas mitt i ett kvartal eller år får en sista avstämning per sin sista
   dag, i den månaden. `due_accounts` i kärnan ändras så. Med kontantmetoden gäller det bara
   bankkonton.
 - `add_bank_statement(id, statement, file_name, by)`, `add_book_statement(konto, statement,
   file_name, by)` och `add_subledger(id, subledger, file_name, by)`. En reskontra som inte
-  gäller en periods sista dag nekas (`WRONG_DATE`).
+  gäller en periods sista dag nekas (`WRONG_DATE`). För en reskontra räcker det att
+  huvudboken omfattar periodens sista dag.
 - Utdragen för ett konto bildar en tidslinje. Gäller två utdrag samma dag gäller det som
   lades in senast för den dagen, och det äldre fortfarande för sina övriga dagar. Ett
   utdrag får alltså täcka flera perioder eller en del av en.
