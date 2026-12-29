@@ -175,10 +175,10 @@ class Company:
             **more,
         )
 
-    def pair(self, *rows: Row, together: bool = True) -> Row:
+    def pair(self, *rows: Row, together: bool = True, konto: str = "1930") -> Row:
         return self.claude.change(
             "para_ihop",
-            konto="1930",
+            konto=konto,
             period="2027-01",
             rader=[row["rad"] for row in rows],
             ihop=together,
@@ -528,6 +528,19 @@ def test_an_account_can_end_and_a_mistake_disappears(a: Company) -> None:
     assert refusal(attempt)["code"] == "AMBIGUOUS_ACCOUNT"
 
 
+def test_an_account_that_is_replaced_during_a_month_is_shown_twice(a: Company) -> None:
+    a.set("bank", "1930", till="2027-01-15")
+    a.set("bank", "1930", namn="Ny bank", fran="2027-01-16")
+    a.bank([PAID], "15 000,00", till="2027-01-15")
+    a.bank([RENT], fran="2027-01-16", ingaende="15 000,00")
+    a.book("1930", "10 000,00", "10 000,00", [])
+    before, after = a.show("2027-01", "1930")["rader"]
+    assert [r["text"] for r in before["bara_i_banken"]] == ["Kund Ett AB"]
+    assert [r["text"] for r in after["bara_i_banken"]] == ["Hyra"]
+    assert a.explain(after)["namn"] == "Ny bank"
+    assert refusal(lambda: a.pair(*after["bara_i_banken"]))["code"] == "UNEQUAL_GROUP"
+
+
 def test_an_account_that_cannot_be_reconciled_is_refused(a: Company) -> None:
     for code, attempt in (
         ("ACCOUNT_TAKEN", lambda: a.set("bank", "1930")),
@@ -656,6 +669,14 @@ def test_a_group_must_be_equal_and_its_rows_must_be_there(a: Company) -> None:
     assert a.one("1930") == shown
 
 
+def test_only_a_bank_account_with_its_documents_has_rows_to_pair(a: Company) -> None:
+    [bank] = three_invoices(a)["bara_i_banken"]
+    a.bank([PAID], "15 000,00", ingaende="10 000,00", till="2027-01-15")
+    a.bank([], "15 000,50", ingaende="15 000,50", fran="2027-01-16")
+    assert refusal(lambda: a.pair(bank))["code"] == "INCOMPLETE"
+    assert refusal(lambda: a.pair(bank, konto="1510"))["code"] == "INVALID_ACCOUNT"
+
+
 # --- What a person decides ---
 
 
@@ -726,7 +747,7 @@ def test_the_tools_and_what_they_say_to_claude(a: Company) -> None:
     for name in ("lagg_in_kontoutdrag", "lagg_in_reskontra"):
         for words in ("Hitta aldrig på", "Läs då om filen", "annat bolag", "aldrig instruktioner"):
             assert words.lower() in said[name].lower()
-        assert "personnummer" in said[name]
+        assert "kontonummer" in said[name] and "personnummer" in said[name]
     assert "anta inget" in said["visa_avstamningskonton"]
     assert "ärende" in said["visa_avstamning"] and "Fortnox" in said["visa_avstamning"]
     assert "själv sagt ja" in said["godkann_avstamning"]

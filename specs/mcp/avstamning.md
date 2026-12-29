@@ -1,7 +1,7 @@
 ---
 id: mcp/avstamning
 titel: Läs in kontoutdrag och reskontror och stäm av dem via Claude
-status: klar för bygg
+status: byggd
 beroenden: [minne/avstamningar, mcp/lasverktyg, mcp/onboarding]
 äger:
   - src/my_accountant/mcp/reconciliation_tools.py
