@@ -1,7 +1,7 @@
 ---
 id: minne/avstamningar
 titel: Avstämningskonton, utdrag och godkända avstämningar per bolag
-status: klar för bygg
+status: byggd
 beroenden: [karna/avstamning, data/schema, minne/foretagsprofil, minne/arenden]
 äger:
   - src/my_accountant/memory/reconciliations.py
