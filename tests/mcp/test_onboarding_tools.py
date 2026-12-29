@@ -4,7 +4,9 @@ Everything goes through the MCP server, as when Claude uses it. The tools:
 
 * ``visa_bolagsuppgifter()``: ``version`` (0 without a profile), ``uppgifter`` with only what
   has a value, and ``saknas`` with ``uppgift``, ``fraga``, ``obligatorisk``, ``svar`` (the
-  possible answers, or None) and ``behover_startdatum``. What changes over time is a list of
+  possible answers, or None) and ``behover_startdatum``. For a sole trader the number is a
+  personal number, which is never asked for: ``fraga`` is None and ``laggs_in`` says how it is
+  entered. When it has been, ``uppgifter`` only says ``inlagt``. What changes over time is a list of
   ``fran`` and ``varde``, oldest first. The rest are plain values.
 * ``foresla_bolagsuppgifter(uppgifter, anledning)``: ``uppgifter`` is a list of ``uppgift``,
   ``varde`` and, for what changes over time, ``fran``. The answer has ``forslag`` (an id),
@@ -52,6 +54,7 @@ NAMES = {
 }
 FIXED = {"bolagsform", "organisationsnummer", "bransch", "om_bolaget"}
 OPTIONAL = {"bransch", "om_bolaget"}
+PERSONAL_NUMBER = "850101-1236"
 COMPLETE: dict[str, object] = {
     "bolagsform": "aktiebolag",
     "organisationsnummer": "556000-0001",
@@ -314,7 +317,7 @@ def test_every_answer_can_be_sent_back(ctx: Ctx) -> None:
 # --- What is refused ---
 
 
-@pytest.mark.parametrize("name", list(COMPLETE))
+@pytest.mark.parametrize("name", [name for name in COMPLETE if name != "organisationsnummer"])
 def test_a_missing_fact_is_never_assumed(ctx: Ctx, name: str) -> None:
     code, message = ctx.refused(*facts(without=name))
     assert code == "INCOMPLETE_PROFILE"
@@ -356,7 +359,7 @@ def test_a_start_date_is_asked_for(ctx: Ctx) -> None:
 
 def test_a_sole_trader_must_have_the_calendar_year(ctx: Ctx) -> None:
     form: dict[str, Any] = {"bolagsform": "enskild firma", "rakenskapsarets_sista_manad": 6}
-    code, message = ctx.refused(*facts(**form))
+    code, message = ctx.refused(*facts(without="organisationsnummer", **form))
     assert code == "INVALID_VALUE"
     assert "BFL 3 kap. 1 §" in message
 
@@ -390,13 +393,37 @@ def test_a_reader_cannot_approve(ctx: Ctx) -> None:
 
 
 def test_a_personal_number_is_never_in_an_error(ctx: Ctx) -> None:
+    """Neither with the first facts, whatever is wrong with it, nor when there are facts."""
     form: dict[str, Any] = {"bolagsform": "enskild firma"}
-    ctx.refused(*facts(**form, organisationsnummer="850101-12"))
+    for number in ("850101-12", PERSONAL_NUMBER, 8501011236):
+        code, message = ctx.refused(*facts(**form, organisationsnummer=number))
+        assert code == "NOT_VIA_CLAUDE" and "./admin nummer" in message
+        assert "850101" not in str(ctx.failure)
+    ctx.refused({"uppgift": "organisationsnummer", "varde": PERSONAL_NUMBER})
     assert "850101" not in str(ctx.failure)
-    ctx.change(*facts(**form, organisationsnummer="850101-1236"))
-    assert ctx.show()["uppgifter"]["organisationsnummer"] == "850101-1236"
-    ctx.refused({"uppgift": "organisationsnummer", "varde": "850101-1244"})
+    assert ctx.show()["version"] == 0
+    ctx.change(*facts(without="organisationsnummer", **form))
+    code, _ = ctx.refused({"uppgift": "organisationsnummer", "varde": PERSONAL_NUMBER})
+    assert code == "NOT_VIA_CLAUDE"
     assert "850101" not in str(ctx.failure)
+
+
+def test_a_personal_number_is_never_asked_for(ctx: Ctx) -> None:
+    [asked] = [m for m in ctx.show()["saknas"] if m["uppgift"] == "organisationsnummer"]
+    assert "personnummer" not in asked["fraga"]
+    form: dict[str, Any] = {"bolagsform": "enskild firma"}
+    ctx.change(*facts(without="organisationsnummer", **form))
+    [missing] = [m for m in ctx.show()["saknas"] if m["uppgift"] == "organisationsnummer"]
+    assert (missing["fraga"], missing["obligatorisk"]) == (None, False)
+    assert "./admin nummer" in missing["laggs_in"]
+
+
+def test_the_number_of_a_limited_company_can_be_added_later(ctx: Ctx) -> None:
+    ctx.change(*facts(without="organisationsnummer"))
+    [missing] = [m for m in ctx.show()["saknas"] if m["uppgift"] == "organisationsnummer"]
+    assert missing["fraga"] == template()["organisation_number"]["Fråga"]
+    answer = ctx.change({"uppgift": "organisationsnummer", "varde": "556000-0001"})
+    assert (answer["version"], answer["uppgifter"]["organisationsnummer"]) == (2, "556000-0001")
 
 
 def test_claude_is_told_to_wait_for_a_yes(ctx: Ctx) -> None:

@@ -47,7 +47,6 @@ START = "2027-01-01"
 CUSTOM = "Skicka underlag till revisorn"
 FACTS: dict[str, object] = {
     "bolagsform": "aktiebolag",
-    "organisationsnummer": "556000-0001",
     "rakenskapsarets_sista_manad": 12,
     "bokforingsmetod": "faktureringsmetoden",
     "momsperiod": "kvartal",
@@ -109,7 +108,7 @@ class Company:
                 {"uppgift": name, "varde": value}
                 | (
                     {}
-                    if name in {"bolagsform", "organisationsnummer"}
+                    if name == "bolagsform"
                     else {"fran": "2027-07-01" if name == without else START}
                 )
                 for name, value in (FACTS | facts).items()

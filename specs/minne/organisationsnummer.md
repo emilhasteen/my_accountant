@@ -1,7 +1,7 @@
 ---
 id: minne/organisationsnummer
 titel: Organisationsnumret får läggas in senare, och personnummer aldrig via Claude
-status: klar för bygg
+status: byggd
 beroenden: [minne/foretagsprofil, mcp/onboarding, drift/server]
 äger:
   - src/my_accountant/memory/profile.py

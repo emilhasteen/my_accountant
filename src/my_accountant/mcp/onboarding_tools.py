@@ -2,7 +2,8 @@
 
 The endpoints below ``/api/bolagsuppgifter`` do the work with ``ProfileStore``, and the
 tools pass on to them. Names are in Swedish without å, ä and ö, as in the other tools.
-The organisation number can be a personal number, so no error repeats a value.
+The organisation number of a sole trader is a personal number. It is never taken from Claude or
+shown to Claude, and no error repeats a value.
 """
 
 from __future__ import annotations
@@ -94,8 +95,7 @@ _LABELS: Mapping[Fact, Mapping[Any, str]] = MappingProxyType(
 # From regelverk/foretagsprofil.md. A test compares them.
 _QUESTIONS = {
     Fact.COMPANY_FORM: "Är det ett aktiebolag eller en enskild firma?",
-    Fact.ORGANISATION_NUMBER: "Vilket organisationsnummer har bolaget, eller vilket "
-    "personnummer har den som driver firman?",
+    Fact.ORGANISATION_NUMBER: "Vilket organisationsnummer har aktiebolaget?",
     Fact.YEAR_END_MONTH: "Vilken månad slutar räkenskapsåret?",
     Fact.ACCOUNTING_METHOD: "Bokförs fakturor när de betalas (kontantmetoden, CASH) eller när "
     "de kommer in och skickas (faktureringsmetoden, ACCRUAL)?",
@@ -116,16 +116,24 @@ _QUESTIONS = {
 }
 
 
+_NOT_VIA_CLAUDE = "NOT_VIA_CLAUDE"
+_ENTERED = "inlagt"
+_HOW_TO_ENTER = (
+    "En enskild firmas nummer är ett personnummer och skrivs aldrig i chatten. Användaren "
+    "lägger in det på servern med ./admin nummer. Inga frister behöver det."
+)
+
+
 @dataclass(frozen=True, slots=True)
 class FactError:
-    code: ProfileErrorCode
+    code: str
     message: str
 
 
 class FactsRefused(ValueError):
     """Why the facts are refused, with the name of the fact that Claude knows."""
 
-    def __init__(self, code: ProfileErrorCode, problem: str, fact: Fact | None = None) -> None:
+    def __init__(self, code: str, problem: str, fact: Fact | None = None) -> None:
         message = f"{fact}: {problem}" if fact else problem
         super().__init__(message)
         self.errors = (FactError(code, message),)
@@ -214,7 +222,8 @@ def show_facts(conn: Transaction) -> dict[str, Any]:
     profile = ProfileStore(conn).current()
     answer = _facts(profile)
     missing = [fact for fact in Fact if fact not in answer["uppgifter"]]
-    return answer | {"saknas": [_question(fact) for fact in missing]}
+    form = profile.company_form if profile else None
+    return answer | {"saknas": [_question(fact, form) for fact in missing]}
 
 
 @router.post("/forslag")
@@ -222,8 +231,10 @@ def propose_facts(body: ProposalBody, conn: Transaction, member: CurrentMember) 
     changes = [
         FieldChange(c.fact.field, _read(c.fact, c.value), c.valid_from) for c in body.changes
     ]
+    store = ProfileStore(conn)
+    _refuse_personal_number(changes, store.current())
     with _refusals():
-        proposal = ProfileStore(conn).propose(changes, body.reason, member.subject)
+        proposal = store.propose(changes, body.reason, member.subject)
     return {
         "forslag": str(proposal.id),
         "bygger_pa_version": proposal.based_on,
@@ -245,9 +256,19 @@ def approve_facts(proposal_id: UUID, conn: Transaction, member: CurrentMember) -
         return _facts(ProfileStore(conn).approve(proposal_id, member.subject))
 
 
+def _refuse_personal_number(changes: Sequence[FieldChange], profile: CompanyProfile | None) -> None:
+    """A profile always has a form, so without one the proposal is refused as incomplete."""
+    new = {change.field: change.value for change in changes}
+    form = profile.company_form if profile else new.get(Fact.COMPANY_FORM.field)
+    if Fact.ORGANISATION_NUMBER.field in new and form == CompanyForm.EF:
+        raise FactsRefused(_NOT_VIA_CLAUDE, _HOW_TO_ENTER, Fact.ORGANISATION_NUMBER)
+
+
 def _facts(profile: CompanyProfile | None) -> dict[str, Any]:
     """Only what has a value, so that nothing looks like an answer that no one has given."""
     values = {fact: getattr(profile, fact.field) for fact in Fact} if profile else {}
+    if profile and profile.company_form == CompanyForm.EF and profile.organisation_number:
+        values[Fact.ORGANISATION_NUMBER] = _ENTERED
     return {
         "version": profile.version if profile else 0,
         "uppgifter": {
@@ -264,15 +285,18 @@ def _timeline(fact: Fact, values: Sequence[Dated[object]]) -> list[dict[str, obj
     return [{"fran": dated.valid_from, "varde": _shown(fact, dated.value)} for dated in values]
 
 
-def _question(fact: Fact) -> dict[str, object]:
+def _question(fact: Fact, form: CompanyForm | None) -> dict[str, object]:
     kind = PROFILE_FIELDS[fact.field]
-    return {
+    question: dict[str, object] = {
         "uppgift": fact,
         "fraga": _QUESTIONS[fact],
         "obligatorisk": kind.mandatory,
         "svar": list(_LABELS[fact].values()) if fact in _LABELS else None,
         "behover_startdatum": kind.changes_over_time,
     }
+    if fact == Fact.ORGANISATION_NUMBER and form == CompanyForm.EF:
+        return question | {"fraga": None, "laggs_in": _HOW_TO_ENTER}
+    return question
 
 
 # --- Tools ---
@@ -292,6 +316,9 @@ async def show_facts_tool(ctx: Context) -> dict[str, Any]:
     det är kopplat till Fortnox: ställ frågorna i saknas, gärna flera åt gången, och visa
     svar när det finns. Det som inte är obligatoriskt får hoppas över. En uppgift som
     ändras över tiden är en lista där varje värde gäller från dagen i fran.
+
+    Fråga aldrig efter ett personnummer. En enskild firmas organisationsnummer är ett
+    personnummer och läggs in på servern, som laggs_in säger.
     """
     return await call_api(ctx, "GET", "/bolagsuppgifter")
 
@@ -305,6 +332,7 @@ async def propose_facts_tool(
     """Föreslå bolagets uppgifter, eller en ändring av dem. Inget gäller ännu.
 
     Skicka bara det som användaren har sagt: gissa aldrig, och fråga om något är oklart.
+    Skicka aldrig ett personnummer: en enskild firmas nummer läggs in på servern.
     Ett nytt bolag behöver alla obligatoriska uppgifter i samma förslag. Fråga från vilken
     dag de gäller. Den ska ligga så långt bak som kalendern ska kunna räkna.
     Visa sedan andringar som en tabell: | Uppgift | Gammalt | Nytt | Från |
