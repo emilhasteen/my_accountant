@@ -58,14 +58,19 @@ inte visas raderna som skiljer, och Emil förklarar eller gör ett ärende av de
 
 ### Filerna
 
-- Emil lägger filen i chatten. Claude läser den, oavsett om den är PDF, Excel eller CSV, och skickar raderna. Servern tar
-  inte emot filer. Då behövs ingen särskild tolkning per bank eller program.
+- Emil lägger filen i chatten. Claude läser den, oavsett om den är PDF, Excel eller CSV, och
+  skickar raderna. Servern tar inte emot filer. Då behövs ingen särskild tolkning per bank
+  eller program.
 - Claude kan läsa fel. Därför sparas ett underlag bara om det går ihop på öret:
   ingående saldo, alla rader och utgående saldo, och saldot på varje rad när det finns i
   filen. En reskontra måste ge sin egen slutsumma. Annars säger felet vilken rad som är fel,
   och Claude läser om filen. Claude hittar aldrig på en rad för att det ska gå ihop, och
   säger till om filen saknar saldon eller slutsumma.
 - Högst 500 rader per anrop. Ett längre utdrag delas på datum.
+- Inget underlag får räcka längre fram än till idag. Annars skulle dagar som inte har varit
+  se ut som dagar utan händelser.
+- Ett bolag har en kundreskontra och en leverantörsreskontra åt gången. Var och en kan ha
+  flera konton i bokföringen.
 - Verkar filen gälla ett annat bolag säger Claude det och sparar inget.
 - Kontonummer och personnummer skickas inte med i radernas text.
 
