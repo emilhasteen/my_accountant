@@ -1,5 +1,4 @@
 # language: sv
-# Utkast.
 Egenskap: Godkända verifikationer lämnar appen som en SIE-fil
 
   Scenario: Filen innehåller det som är godkänt

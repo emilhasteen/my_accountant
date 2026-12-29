@@ -1,7 +1,7 @@
 ---
 id: fortnox/sie-export
 titel: Exportera godkända verifikationer som SIE-fil
-status: utkast
+status: klar för bygg
 beroenden: [data/schema, api/grund, api/webbinloggning, minne/foretagsprofil, mcp/server, fortnox/hamtning]
 äger:
   - src/my_accountant/fortnox/sie_export.py
@@ -76,14 +76,13 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 
 ## Prov i ett testbolag i Fortnox (2026-12-29)
 
-- Bekräftat i en SIE-export ur testbolaget: typ 4I med serie A och tomt nummer går in, och
-  Fortnox sätter nästa nummer i serien. Å, ä och ö är hela. `[TEST05]` hade blivit
-  `(TEST05)`.
-- Fortnox felmeddelande vid en stoppad fil är generellt och säger inte vad som är fel.
-
-## Öppna frågor
-
-1. Övriga testfiler finns inte i exporten, trots att de såg ut att gå in. Att reda ut: vad
-   som krävs för att en import ska slutföras, och varför två av filerna stoppades.
-2. Därefter att bekräfta i en export: långa texter, öresbelopp, flera verifikationer i en
-   fil, samma fil två gånger och en verifikation i en låst period.
+- Bekräftat i SIE-exporter ur testbolaget: typ 4I med serie A och tomt nummer går in, och
+  Fortnox sätter nästa nummer i serien. Fyra verifikationer i samma fil kom in med exakt
+  samma konton, belopp, datum och text, även å, ä, ö, öresbelopp och en text på 100 tecken
+  med hel referens. `[TEST05]` hade blivit `(TEST05)`.
+- En inläst fil är inte bokförd förrän importen har slutförts i Fortnox. Svaret till Emil
+  säger det, och att kontrollera att numren syns i serie A.
+- Fortnox felmeddelande vid en stoppad fil är generellt. Varför två testfiler stoppades är
+  inte utrett. Båda hade hakparenteser, som appen aldrig skriver.
+- Inte provat: om Fortnox stoppar en låst period eller samma fil två gånger. Appen bygger
+  inte på det.
