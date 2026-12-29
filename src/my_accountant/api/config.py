@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 class MissingSettings(RuntimeError):
@@ -29,3 +29,30 @@ class Settings:
             raise MissingSettings(f"API:t kan inte starta, det saknas: {', '.join(missing)}")
         issuer, jwks_url, base_url, database_url = values
         return cls(issuer, jwks_url, base_url.rstrip("/"), database_url)
+
+
+@dataclass(frozen=True, slots=True)
+class CreationSettings:
+    """What it takes to create a company from Claude (ADR 0017). The API starts without it."""
+
+    creators: frozenset[str]
+    """Those who may create companies, by their id at the login service."""
+    login_url: str
+    client_id: str
+    client_secret: str = field(repr=False)
+    """Gives full control of the login service. It must never reach a log or an answer."""
+
+    @property
+    def missing(self) -> tuple[str, ...]:
+        """The names of the settings that are not made."""
+        values = {
+            "AUTH_ADMIN_CLIENT_ID": self.client_id,
+            "AUTH_ADMIN_CLIENT_SECRET": self.client_secret,
+        }
+        return tuple(name for name, value in values.items() if not value)
+
+    @classmethod
+    def from_env(cls, environ: Mapping[str, str]) -> CreationSettings:
+        creators = (subject.strip() for subject in environ.get("FAR_SKAPA_BOLAG", "").split(","))
+        names = ("AUTH_ISSUER", "AUTH_ADMIN_CLIENT_ID", "AUTH_ADMIN_CLIENT_SECRET")
+        return cls(frozenset(filter(None, creators)), *(environ.get(n, "").strip() for n in names))

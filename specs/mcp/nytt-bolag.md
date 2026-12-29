@@ -1,7 +1,7 @@
 ---
 id: mcp/nytt-bolag
 titel: Skapa ett nytt bolag via Claude
-status: klar för bygg
+status: byggd
 beroenden: [mcp/kalender-alla, mcp/onboarding, drift/server]
 äger:
   - src/my_accountant/mcp/new_company.py
