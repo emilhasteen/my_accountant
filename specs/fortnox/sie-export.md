@@ -5,6 +5,7 @@ status: klar för bygg
 beroenden: [data/schema, api/grund, api/webbinloggning, minne/foretagsprofil, mcp/server, fortnox/hamtning]
 äger:
   - src/my_accountant/fortnox/sie_export.py
+  - src/my_accountant/fortnox/fetch.py
   - src/my_accountant/mcp/sie_export_tools.py
   - migrations/versions/*_sie_export.py
   - tests/fortnox/test_sie_export.py
