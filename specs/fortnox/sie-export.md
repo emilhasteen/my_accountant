@@ -2,7 +2,7 @@
 id: fortnox/sie-export
 titel: Exportera godkända verifikationer som SIE-fil
 status: utkast
-beroenden: [data/schema, api/grund, minne/foretagsprofil, mcp/server]
+beroenden: [data/schema, api/grund, api/webbinloggning, minne/foretagsprofil, mcp/server, fortnox/hamtning]
 äger:
   - src/my_accountant/fortnox/sie_export.py
   - src/my_accountant/mcp/sie_export_tools.py
@@ -45,11 +45,23 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 - Ett tecken som inte finns i CP437 stoppar aldrig exporten tyst: svaret säger vad som har
   bytts ut och i vilken verifikation.
 - En fil gäller ett bolag och ett räkenskapsår.
+- Verifikationerna får serien `A` och inget nummer. Fortnox sätter numret.
+- Räkenskapsår och låsta perioder kommer ur kopian. Har inget hämtats blir felet
+  `NOT_FETCHED`. En verifikation vars period har låsts efter godkännandet följer inte med,
+  och svaret säger vilken och varför.
+- Emil får en länk från Claude. Den öppnas i webbläsaren, kräver inloggning och rollen
+  ansvarig i bolaget, och slutar gälla efter 15 minuter. Filen skickas aldrig som text i
+  chatten, där teckentabellen kan gå förlorad.
 - Verifikationens text i filen har en kort referens som är unik i bolaget. Hämtningen
   känner igen den och anropar `Outbox.confirm` med numret från Fortnox.
 - En export sparas: vilka verifikationer, vem och när. Samma export kan hämtas igen och är
   då samma fil, byte för byte. En verifikation som redan är exporterad följer inte med i
   nästa fil om Emil inte ber om det.
+- En exporterad verifikation som inte har dykt upp i Fortnox visas som väntande, med
+  dagen den exporterades, tills Emil säger att den ska bort. Raden i kön tas aldrig bort
+  utan markeras som återkallad, med vem och när (BFL 5 kap. 11 §).
+- Svaret påminner om att en import i Fortnox bara går att ångra tills något annat har
+  bokförts i serie A.
 - Finns samma referens två gånger i Fortnox får Emil veta det. Appen rättar inget.
 - Svaret räknar upp verifikationerna, summan och de underlag Emil ska bifoga i Fortnox.
 
@@ -60,17 +72,7 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 
 ## Öppna frågor
 
-1. Hur får du filen? A) en länk från Claude som kräver inloggning och slutar gälla efter
-   en kort tid (rekommenderas), B) som text i chatten, som du själv sparar. B riskerar fel
-   teckentabell och därmed fel å, ä och ö.
-2. Vilken serie? A) en egen serie för det som kommer från appen (rekommenderas, då går det
-   alltid att ångra en import som inget annat bokförts efter), B) samma serier som i dag.
-3. Vad ska hända med en exporterad verifikation som inte har dykt upp i Fortnox?
-   A) den visas som väntande tills du säger att den ska bort (rekommenderas), B) den följer
-   med i nästa fil automatiskt.
-4. Att verifiera i ett testbolag i Fortnox: att typ 4I tas emot, om Fortnox sätter numret
-   när det saknas i filen, att texten med referensen kommer med, och vad som händer med en
-   låst period.
-5. Kön tar bara emot verifikationer inom räkenskapsår som har hämtats från Fortnox. Ska
-   exporten vänta på `fortnox/hamtning`? A) ja (rekommenderas), B) nej, åren tas ur en
-   SIE-fil från Fortnox så länge.
+1. Vad händer när Emil läser in testfilerna i ett testbolag i Fortnox? Tas typ 4I emot,
+   sätter Fortnox numret i serie A när det saknas i filen, kommer hela texten med
+   referensen med, vad händer när samma fil läses in igen, och vad händer med en
+   verifikation i en låst period?
