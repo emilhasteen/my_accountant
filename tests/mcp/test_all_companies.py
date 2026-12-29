@@ -7,7 +7,8 @@ where the spec is silent, is fixed here:
   A row is that of ``visa_kalender`` with ``bolag``, and ``nummer`` counts through the list.
   ``kalendrar`` has ``bolag``, ``raknat_fran`` and ``beraknade_rakenskapsar`` for every company
   with a calendar, also when it has no row. ``utan_kalender`` has ``bolag`` and ``saknas``, a
-  list of texts that each begin with the name of the fact.
+  list of texts that each begin with the name of the fact, or say why there is no calendar.
+* Of a case that is linked to an activity only ``nummer`` and ``status`` are shown.
 * ``klarmarkera`` answers as in ``mcp/kalender``, with ``bolag`` in every row and the rows in
   the order of the codes.
 * Whoever has no role in any company gets ``NOT_A_MEMBER`` with their id, as in one company.
@@ -17,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -33,6 +34,10 @@ from sqlalchemy import text
 
 from my_accountant.api import members
 from my_accountant.api.access import Role
+from my_accountant.db.copy import LedgerCopy, Snapshot
+from my_accountant.db.session import tenant_session
+from my_accountant.ledger.company import CompanyForm
+from my_accountant.ledger.periods import FinancialYear, YearDeviation
 from my_accountant.mcp import calendar_tools
 
 scenarios("mcp/kalender-alla.feature")
@@ -469,7 +474,6 @@ def _(ctx: Ctx) -> None:
     assert ctx.companies["C"].name not in str(ctx.failure)
 
 
-@then(parsers.parse('finns bara "{first}" och "{second}"'))
 @then(parsers.parse('finns "{first}" och "{second}"'))
 def _(ctx: Ctx, first: str, second: str) -> None:
     tools = {tool.name: tool for tool in ctx.tools}
@@ -545,6 +549,34 @@ def test_computed_years_are_named_per_company(ctx: Ctx) -> None:
     assert calendar["beraknade_rakenskapsar"] == ["2027-01-01–2027-12-31"]
 
 
+def test_a_company_without_rules_does_not_stop_the_others(ctx: Ctx) -> None:
+    a, b = ctx.onboarded("A"), ctx.onboarded("B")
+    ceased = FinancialYear(
+        date(2025, 7, 1), date(2026, 5, 31), CompanyForm.AB, YearDeviation.CEASED
+    )
+    snapshot = Snapshot((ceased,), None, (), datetime(2027, 1, 1, tzinfo=UTC), False)
+    with tenant_session(ctx.server.db.sync, b.tenant) as conn:
+        LedgerCopy(conn).save(snapshot)
+    answer = ctx.show()
+    assert [row["bolag"] for row in answer["rader"]] == [a.name]
+    [without] = answer["utan_kalender"]
+    assert without["bolag"] == b.name
+    assert "regelpaket" in without["saknas"][0]
+    assert len(ctx.mark(*answer["rader"])["andrade"]) == 1
+
+
+def test_what_a_case_is_about_stays_in_its_company(ctx: Ctx) -> None:
+    a = ctx.onboarded("A")
+    passage = "Kvittot för hotellet i Malmö saknas."
+    text_id = a.claude.change("lagg_in_text", text=passage)["text_id"]
+    draft = {"titel": "Kvitto från hotellet", "kallstycken": [{"fran": passage}]}
+    a.claude.change("dela_upp", text_id=text_id, arenden=[draft])
+    a.claude.change("koppla_arende", aktivitet="moms", period="2027-Q1", arende=1)
+    [row] = ctx.show()["rader"]
+    [marked] = ctx.mark(row)["andrade"]
+    assert row["arenden"] == marked["arenden"] == [{"nummer": 1, "status": "öppet"}]
+
+
 def test_impossible_dates_are_refused(ctx: Ctx) -> None:
     ctx.onboarded("A")
     failure = ctx.refused(lambda: ctx.show(fran="2027-06-01", till="2027-05-01"))
@@ -615,6 +647,34 @@ def test_a_mark_that_was_interrupted_can_be_sent_again(
     assert [row["kod"] for row in answers[0]["andrade"]] == arguments["rader"]
     assert answers[0] == answers[1]
     assert len(calls) == 3  # The company that was done is not done again.
+
+
+def test_a_refusal_says_if_something_was_changed_before_it(
+    ctx: Ctx, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = three_rows(ctx)[:2]
+    arguments = {"rader": [row["kod"] for row in rows], "klar": True, "anrop_id": "a-1"}
+    mark = calendar_tools.CompanyCalendar.mark
+    calls: list[int] = []
+
+    def broken(self: Any, *arguments: Any, **more: Any) -> Any:
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("avbrott")
+        return mark(self, *arguments, **more)
+
+    monkeypatch.setattr(calendar_tools.CompanyCalendar, "mark", broken)
+    ctx.refused(lambda: ctx.all.use("klarmarkera", **arguments))
+    state = ctx.state()
+    [left] = [c for c, own in state.items() if not any("klar" in row for row in own)]
+    ctx.server.role(ctx.companies[left].tenant, ctx.emil, Role.READER)
+    for call_id, partly in (("a-1", True), ("a-2", False)):
+        again = arguments | {"anrop_id": call_id}
+        failure = ctx.refused(lambda again=again: ctx.all.use("klarmarkera", **again))
+        assert failure.problem["code"] == "READ_ONLY"
+        assert ("kan ha ändrats" in failure.problem["detail"]) == partly
+        assert ("Inget är ändrat" in failure.problem["detail"]) != partly
+    assert ctx.state() == state
 
 
 def test_a_call_id_is_good_for_one_change(ctx: Ctx) -> None:
