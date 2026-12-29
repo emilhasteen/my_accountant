@@ -52,11 +52,13 @@ vad avvikelsen berodde på och vem som godkände.
   kan bara höra till ett avstämningskonto åt gången (`ACCOUNT_TAKEN`). Byte av intervall är
   att avsluta och lägga till ett nytt. Ett konto som lades in av misstag avslutas före sin
   första dag och försvinner då ur listan. `add_account` tar också en sista dag, så att ett
-  konto för en tidigare period kan läggas in före ett som redan finns (rättas av
-  `mcp/avstamning-i-kalendern`).
+  konto för en tidigare period kan läggas in före ett som redan finns.
 - Ett konto som avslutas mitt i ett kvartal eller år får en sista avstämning per sin sista
   dag, i den månaden. `due_accounts` i kärnan ändras så. Med kontantmetoden gäller det bara
   bankkonton.
+- Ett konto stäms aldrig av före bolagets första dag eller efter dess sista. Startar eller
+  upphör bolaget mitt i en period omfattar den bara bolagets egna dagar, och bolagets sista
+  dag räknas som kontots sista dag.
 - `add_bank_statement(id, statement, file_name, by)`, `add_book_statement(konto, statement,
   file_name, by)` och `add_subledger(id, subledger, file_name, by)`. En reskontra som inte
   gäller en periods sista dag nekas (`WRONG_DATE`). För en reskontra räcker det att

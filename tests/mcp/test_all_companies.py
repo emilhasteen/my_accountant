@@ -785,6 +785,66 @@ def _(ctx: Ctx, difference: str) -> None:
     assert found["avvikelse"] == difference
 
 
+def reconciles(company: Company) -> None:
+    """Something to approve for January."""
+    company.claude.change(
+        "satt_avstamningskonto",
+        typ="bank",
+        namn="Sparkontot",
+        konton=["1940"],
+        intervall="månad",
+        fran=START,
+    )
+    for source in ("bank", "bokföring"):
+        company.claude.change(
+            "lagg_in_kontoutdrag",
+            konto="1940",
+            kalla=source,
+            fran=START,
+            till="2027-01-31",
+            ingaende="0,00",
+            utgaende="0,00",
+            rader=[],
+            valuta="SEK",
+            filnamn="fil.pdf",
+        )
+
+
+def approve(company: Company) -> None:
+    [found] = company.claude.use("visa_avstamning", period="2027-01")["rader"]
+    company.claude.change(
+        "godkann_avstamning", period="2027-01", koder=[found["kod"]], godkand=True
+    )
+
+
+@given("att momsen i tenant A är klarmarkerad och avstämningen i tenant B är godkänd")
+def _(ctx: Ctx) -> None:
+    ctx.today("2027-02-10")
+    a, b = ctx.onboarded("A"), ctx.onboarded("B")
+    reconciles(b)
+    approve(b)
+    a.mark(next(row for row in a.rows(till="2027-06-30") if row["aktivitet"] == "moms"))
+
+
+@when("båda raderna ångras i samma anrop")
+def _(ctx: Ctx) -> None:
+    rows = ctx.show(fran=START, till="2027-06-30")["rader"]
+    both = [row for row in rows if row["status"] == "klar"]
+    assert [row["aktivitet"] for row in both] == ["avstämning", "moms"]
+    # Tenant A first, since the companies are changed in the order of the codes.
+    ctx.refused(lambda: ctx.mark(*reversed(both), done=False))
+
+
+@then(parsers.parse('nekas det med felet "{code}" för tenant B och båda är fortfarande klara'))
+def _(ctx: Ctx, code: str) -> None:
+    assert ctx.failure is not None
+    assert codes(ctx.failure) == [code]
+    detail = ctx.failure.problem["detail"]
+    assert ctx.companies["B"].name in detail and "Inget är ändrat" in detail
+    assert ctx.companies["A"].status("moms") == "klar"
+    assert ctx.companies["B"].status("avstämning") == "klar"
+
+
 @when("kalendern för alla bolag visas")
 def _(ctx: Ctx) -> None:
     ctx.answer = ctx.show()
@@ -800,3 +860,18 @@ def _(ctx: Ctx) -> None:
     for answer in (ctx.answer, marked):
         said = json.dumps(answer, ensure_ascii=False)
         assert not [word for word in ("1 250", "1940", "Sparkontot", "aterstar") if word in said]
+
+
+def test_what_was_undone_before_an_approval_can_be_sent_again(ctx: Ctx) -> None:
+    ctx.today("2027-02-10")
+    a, b = ctx.onboarded("A"), ctx.onboarded("B")
+    reconciles(b)
+    shown = ctx.show(fran=START, till="2027-06-30")["rader"]
+    vat = next(row for row in shown if (row["bolag"], row["aktivitet"]) == (a.name, "moms"))
+    reconciliation = next(row for row in shown if row["aktivitet"] == "avstämning")
+    ctx.mark(vat, reconciliation)
+    call = {"rader": [vat["kod"], reconciliation["kod"]], "klar": False, "anrop_id": "samma"}
+    first = ctx.all.use("klarmarkera", **call)
+    assert len(first["andrade"]) == 2
+    approve(b)
+    assert ctx.all.use("klarmarkera", **call) == first

@@ -56,6 +56,11 @@ Egenskap: Frister för alla bolag visas i en lista
     När en rad för tenant A och en för tenant B markeras som klara
     Så ändras ingen av dem och svaret säger att Emil bara kan läsa i tenant B
 
+  Scenario: En godkänd avstämning hindrar att något ångras
+    Givet att momsen i tenant A är klarmarkerad och avstämningen i tenant B är godkänd
+    När båda raderna ångras i samma anrop
+    Så nekas det med felet "RECONCILED" för tenant B och båda är fortfarande klara
+
   Scenario: En rad i ett bolag utan roll finns inte
     Givet koden för en aktivitet i tenant C, där Emil inte har någon roll
     När den markeras som klar
