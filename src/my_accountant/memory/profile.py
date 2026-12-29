@@ -117,7 +117,7 @@ def _dated(
 PROFILE_FIELDS: Mapping[str, ProfileField] = MappingProxyType(
     {
         "company_form": ProfileField(True, False, _code(CompanyForm), CompanyForm),
-        "organisation_number": ProfileField(True, False, _organisation_number),
+        "organisation_number": ProfileField(False, False, _organisation_number),
         "year_end_month": _dated(_month),
         "accounting_method": _dated(_code(AccountingMethod), AccountingMethod),
         "vat_period": _dated(_code(VatPeriod), VatPeriod),
@@ -152,7 +152,8 @@ class ProfileValues:
     """The profile on one day."""
 
     company_form: CompanyForm
-    organisation_number: str = field(repr=False)
+    organisation_number: str | None = field(repr=False)
+    """``None`` until it is entered. Whoever needs it says so, and never guesses."""
     year_end_month: int
     accounting_method: AccountingMethod
     vat_period: VatPeriod
@@ -182,7 +183,8 @@ class CompanyProfile:
     approved_by: str
     approved_at: datetime
     company_form: CompanyForm
-    organisation_number: str = field(repr=False)
+    organisation_number: str | None = field(repr=False)
+    """``None`` until it is entered. Whoever needs it says so, and never guesses."""
     year_end_month: tuple[Dated[int], ...]
     accounting_method: tuple[Dated[AccountingMethod], ...]
     vat_period: tuple[Dated[VatPeriod], ...]
@@ -462,7 +464,7 @@ def _validate(before: _State, after: _State) -> None:
         if kind.mandatory and name not in after:
             raise ProfileError(ProfileErrorCode.INCOMPLETE_PROFILE, "uppgiften saknas", name)
     for name in _NEVER_CHANGE:
-        if name in before and before[name] != after[name]:
+        if name in before and before[name] != after.get(name):
             raise _invalid(name, "kan inte ändras")
     year_ends: tuple[Dated[int], ...] = after["year_end_month"]
     if after["company_form"] == CompanyForm.EF and any(d.value != 12 for d in year_ends):

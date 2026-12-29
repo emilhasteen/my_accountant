@@ -118,6 +118,19 @@ inte rätt klient kan du skapa en vanlig applikation i Auth0 med återadressen
 `https://claude.ai/api/mcp/auth_callback` och ange dess Client ID i anslutningens
 avancerade inställningar i Claude.
 
+### Organisationsnumret
+
+Claude frågar efter bolagets uppgifter. Ett aktiebolags nummer kan läggas in där. En enskild
+firmas nummer är ett **personnummer och ska aldrig skrivas i en chatt**. Lägg in det på
+servern, när de andra uppgifterna finns:
+
+```
+ssh -t root@<server> /opt/bok/drift/admin nummer
+```
+
+Välj bolaget och skriv numret två gånger. Det syns inte, och det kan inte ändras efteråt.
+Ingen frist behöver numret, så det kan vänta tills en blankett ska fyllas i.
+
 ## 7. Alla bolag, och nya bolag från Claude
 
 Görs en gång. Sedan skapas nya bolag genom att be Claude om det, i stället för med steg 6.
