@@ -68,6 +68,10 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 | inklistrad text (till ärendebanken) | `CaseIntake` | sparas ordagrant |
 | avstämning | `reconciliation` | |
 | bankavstämning | `bank_reconciliation` | |
+| avstämningskonto | `ReconciliationAccount` | ett bankkonto eller en reskontra som bolaget stämmer av |
+| kontoutdrag | `Statement` | bankens utdrag, eller kontot i huvudboken |
+| reskontra | `Subledger` | kundreskontra `RECEIVABLES`, leverantörsreskontra `PAYABLES` |
+| avvikelse (i en avstämning) | `difference` | extern källa minus bokföring |
 | organisationsnummer | `org_number` | valideras med python-stdnum |
 | personnummer | `personal_number` | |
 | tenant | `tenant` | ett bokföringsskyldigt subjekt |
