@@ -45,3 +45,4 @@ Ersätter: NNNN (om någon)
 | [0014](0014-en-server-i-sverige.md) | En server i Sverige med egen Postgres | accepterad |
 | [0015](0015-appen-ar-aldrig-master.md) | Appen är aldrig master för räkenskaperna, underlag bifogas i Fortnox | accepterad |
 | [0016](0016-anslutning-for-alla-bolags-kalendrar.md) | En anslutning för alla bolags kalendrar | accepterad |
+| [0017](0017-nya-bolag-skapas-fran-alla-bolag.md) | Nya bolag skapas från anslutningen "Alla bolag" | accepterad |
