@@ -65,9 +65,8 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 - Svaret påminner om att en import i Fortnox bara går att ångra tills något annat har
   bokförts i serie A.
 - Finns samma referens två gånger i Fortnox får Emil veta det. Appen rättar inget.
-- Appen räknar inte med att Fortnox stoppar något: en fil som läses in två gånger gav ingen
-  varning i testbolaget, och felmeddelandena från Fortnox säger inte vad som är fel.
-  Låsta perioder, balans och konton kontrolleras därför innan filen skapas.
+- Appen räknar inte med att Fortnox stoppar något eller förklarar vad som är fel. Låsta
+  perioder, balans och konton kontrolleras därför innan filen skapas.
 - Svaret räknar upp verifikationerna, summan och de underlag Emil ska bifoga i Fortnox.
 
 ## Utanför
@@ -77,14 +76,14 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 
 ## Prov i ett testbolag i Fortnox (2026-12-29)
 
-- SIE typ 4I med serie A och tomt nummer går in, och Fortnox sätter nästa nummer i serien.
-- Å, ä, ö, é, öresbelopp, flera verifikationer i samma fil och kontonamn som skiljer sig
-  från Fortnox går in.
-- De två filer som stoppades hade hakparenteser i texten. Samma innehåll med vanliga
-  parenteser gick in.
-- Samma fil två gånger går in båda gångerna.
+- Bekräftat i en SIE-export ur testbolaget: typ 4I med serie A och tomt nummer går in, och
+  Fortnox sätter nästa nummer i serien. Å, ä och ö är hela. `[TEST05]` hade blivit
+  `(TEST05)`.
+- Fortnox felmeddelande vid en stoppad fil är generellt och säger inte vad som är fel.
 
 ## Öppna frågor
 
-1. Att bekräfta med en ny SIE-export ur testbolaget: att texten med referensen är hel, att
-   dubbel inläsning ger två verifikationer, och om en verifikation i en låst period gick in.
+1. Övriga testfiler finns inte i exporten, trots att de såg ut att gå in. Att reda ut: vad
+   som krävs för att en import ska slutföras, och varför två av filerna stoppades.
+2. Därefter att bekräfta i en export: långa texter, öresbelopp, flera verifikationer i en
+   fil, samma fil två gånger och en verifikation i en låst period.
