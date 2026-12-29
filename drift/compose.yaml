@@ -35,6 +35,10 @@ services:
       API_BASE_URL: https://${ADRESS:?}
       AUTH_ISSUER: ${AUTH_ISSUER:?}
       AUTH_JWKS_URL: ${AUTH_JWKS_URL:?}
+      # Without these everything but creating companies from Claude works.
+      AUTH_ADMIN_CLIENT_ID: ${AUTH_ADMIN_CLIENT_ID:-}
+      AUTH_ADMIN_CLIENT_SECRET: ${AUTH_ADMIN_CLIENT_SECRET:-}
+      FAR_SKAPA_BOLAG: ${FAR_SKAPA_BOLAG:-}
       DATABASE_URL: postgresql+psycopg://app_login:${DB_APP_PASSWORD:?}@db/bok
     healthcheck:
       test: [CMD, python, -c, "import urllib.request as r; r.urlopen('http://localhost:8000/halsa', timeout=5)"]

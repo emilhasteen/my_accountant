@@ -92,7 +92,7 @@ cp schema.cron /etc/cron.d/bok
 
 Prova en återställning innan du litar på kopiorna, se nedan.
 
-## 6. Ett bolag
+## 6. Det första bolaget
 
 1. På servern: `./admin bolag "Bolagets namn"`. Det skriver ut bolagets id och adress.
 2. I Auth0, Applications > APIs > Create API: **Identifier** ska vara exakt adressen,
@@ -117,6 +117,34 @@ Går inloggningen inte att slutföra: titta i Auth0 under Monitoring > Logs. Hit
 inte rätt klient kan du skapa en vanlig applikation i Auth0 med återadressen
 `https://claude.ai/api/mcp/auth_callback` och ange dess Client ID i anslutningens
 avancerade inställningar i Claude.
+
+## 7. Alla bolag, och nya bolag från Claude
+
+Görs en gång. Sedan skapas nya bolag genom att be Claude om det, i stället för med steg 6.
+
+1. Lägg till anslutningen "Alla bolag": gör punkt 2 och 3 i steg 6 med adressen
+   `https://<adressen>/alla-bolag/mcp`. Den visar kalendern för alla bolag.
+2. I Auth0, Applications > Applications > Create Application > **Machine to Machine**. Välj
+   **Auth0 Management API** och bara behörigheterna `create:resource_servers`,
+   `read:resource_servers`, `create:client_grants` och `read:client_grants`.
+3. Lägg till tre rader i `.env` på servern: appens Client ID och Client Secret, och ditt
+   användar-id från steg 6. Flera användare skrivs med komma emellan.
+
+```
+AUTH_ADMIN_CLIENT_ID=<Client ID>
+AUTH_ADMIN_CLIENT_SECRET=<Client Secret>
+FAR_SKAPA_BOLAG=<användar-id>
+```
+
+4. Kör `docker compose up -d` i `/opt/bok/drift` och spara den nya `.env` i
+   lösenordshanteraren.
+
+Den som har nyckeln kan i praktiken styra hela inloggningen. Den ska bara finnas i `.env`
+och i lösenordshanteraren.
+
+Be sedan Claude skapa bolaget, med "Alla bolag" på i chatten. Svaret är en adress som du
+lägger till som en egen anslutning. Auth0:s gratisnivå tillåter 10 API:er. Varje bolag tar
+ett och "Alla bolag" ett.
 
 ## Uppdatera
 
@@ -153,6 +181,8 @@ Det kommandot raderar databasen. **Kör det aldrig på servern.**
 
 - **Säkerhetskopiorna:** skapa en ny nyckel som i steg 4, byt `KOPIA_PUBLIK_NYCKEL` och kör
   `./kopiera`. Behåll den gamla privata nyckeln i 30 dagar, för de äldre kopiorna.
+- **Nyckeln som skapar bolag:** välj Rotate Secret på appen i Auth0, byt
+  `AUTH_ADMIN_CLIENT_SECRET` i `.env` och kör `docker compose up -d`.
 - **Lagringen:** skapa en ny nyckel hos leverantören, byt i `.env`, kör `./kopiera` och ta
   sedan bort den gamla.
 - **Databasen:** kör `docker compose exec db psql -U postgres -d bok` och där

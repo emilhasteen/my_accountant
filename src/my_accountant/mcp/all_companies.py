@@ -1,8 +1,9 @@
-"""The calendars of every company that a user has a role in (ADR 0016).
+"""The calendars of every company that a user has a role in (ADR 0016), and new companies.
 
-It has an address and a token of its own, and reaches nothing but the calendars. Each company
-is read and changed in a transaction of its own, which only sees that company. The company
-of a mark follows from the code of the row, never from a parameter.
+It has an address and a token of its own. In the companies that exist it reaches nothing but
+the calendars, and it can add a new, empty one (ADR 0017). Each company is read and changed in
+a transaction of its own, which only sees that company. The company of a mark follows from the
+code of the row, never from a parameter.
 """
 
 from __future__ import annotations
@@ -26,10 +27,12 @@ from mcp.server.mcpserver import Context
 from sqlalchemy import Connection, text
 
 from my_accountant.api.access import Access, Role
+from my_accountant.api.config import CreationSettings
 from my_accountant.api.errors import ApiError
 from my_accountant.api.idempotency import Attempt
 from my_accountant.db.rows import query_all
 from my_accountant.db.session import tenant_session
+from my_accountant.mcp import new_company
 from my_accountant.mcp.calendar_tools import (
     CalendarProblem,
     CalendarRefused,
@@ -55,6 +58,9 @@ Den här anslutningen, "Alla bolag", visar kalendern för alla bolag där använ
 Den når ingen bokföring och inga uppgifter om bolagen. Av ett ärende som är kopplat till en \
 aktivitet visas bara nummer och status.
 
+Härifrån kan ett nytt bolag skapas med skapa_bolag. Bolagets uppgifter läggs sedan in i dess \
+egen anslutning, som användaren själv lägger till i Claude.
+
 Den kan vara på samtidigt som ett bolags egen anslutning. Bokföring och ärenden gäller alltid \
 bolaget vars egen anslutning är på, även när rader för andra bolag nyss har visats. Gäller \
 frågan ett annat bolags bokföring eller ärenden: säg att det bolagets anslutning behövs.
@@ -73,6 +79,7 @@ def create_server() -> MCPServer:
     server = MCPServer("alla_bolag", instructions=INSTRUCTIONS, log_level=None)
     server.add_tool(show_calendars_tool, name="visa_alla_kalendrar", annotations=READS)
     server.add_tool(mark_rows_tool, name="klarmarkera", annotations=WRITES)
+    server.add_tool(create_company_tool, name="skapa_bolag", annotations=WRITES)
     return server
 
 
@@ -295,10 +302,10 @@ def _companies(
 
 
 Companies = Annotated[_Companies, Depends(_companies)]
-router = APIRouter(prefix="/alla-bolag/api/kalender")
+router = APIRouter(prefix="/alla-bolag/api")
 
 
-@router.get("")
+@router.get("/kalender")
 async def show_calendars(
     query: Annotated[ViewQuery, Query()], companies: Companies
 ) -> dict[str, Any]:
@@ -306,12 +313,28 @@ async def show_calendars(
         return await run_in_threadpool(companies.show, query.start, query.end)
 
 
-@router.post("/klarmarkeringar")
+@router.post("/kalender/klarmarkeringar")
 async def mark_rows(
     body: MarkBody, companies: Companies, idempotency_key: Annotated[CallId, Header()]
 ) -> dict[str, Any]:
     async with companies.access.slots:
         return await run_in_threadpool(companies.mark, body.codes, body.done, idempotency_key)
+
+
+@router.post("/bolag")
+async def create_company(
+    body: new_company.NewCompany,
+    request: Request,
+    settings: Annotated[CreationSettings, Depends(new_company.settings)],
+    idempotency_key: Annotated[CallId, Header()],
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    access: Access = request.app.state.access
+    subject = await run_in_threadpool(access.tokens.subject, authorization, None)
+    creator = new_company.Creator(access, settings, subject)
+    # One at a time, so that two calls with the same name cannot both find it free.
+    async with new_company.ONE_AT_A_TIME, access.slots:
+        return await run_in_threadpool(creator.create, body.name, idempotency_key)
 
 
 # --- Tools ---
@@ -355,3 +378,16 @@ async def mark_rows_tool(
     return await call_all_companies(
         ctx, "POST", "/kalender/klarmarkeringar", json=json, call_id=anrop_id
     )
+
+
+async def create_company_tool(
+    ctx: Context, namn: new_company.Name, anrop_id: CallId
+) -> dict[str, Any]:
+    """Skapa ett nytt, tomt bolag med användaren som ansvarig.
+
+    Använd det bara när användaren har bett om ett nytt bolag och sagt vad det heter. Får du
+    inget svar: gör om anropet med samma anrop_id, så blir det inte två bolag.
+    Visa adress ensam på en rad, så att den går att kopiera, och gå sedan igenom nasta_steg.
+    Bolaget nås först när användaren har lagt till anslutningen: du kan inte göra det själv.
+    """
+    return await call_all_companies(ctx, "POST", "/bolag", json={"namn": namn}, call_id=anrop_id)
