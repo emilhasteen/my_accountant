@@ -31,13 +31,14 @@ Den här filen är ett index. Läs bara de filer som din uppgift behöver.
    `klar för bygg` byggs. Vaga önskemål blir först ett utkast (`/bygg ny`).
 3. **Kärnan är domaren.** Ingen LLM räknar moms, saldon eller balans. Det gör kod.
 4. **Pengar är heltal i öre** (eller `Decimal`), aldrig `float`.
-5. **Fortnox är master.** Databasen är en kopia som bara hämtningen skriver. Nya
-   verifikationer köas till Fortnox, och underlag som bokföringen kräver bifogas där.
+5. **Fortnox är master.** Databasen är en kopia som bara hämtningen skriver.
+   **Appen läser bara från Fortnox.** Skriv aldrig kod som kan ändra något där. Nya
+   verifikationer exporteras som SIE-fil, som Emil själv läser in (ADR 0018).
    Inget i appen är master för räkenskaperna (ADR 0015). Rättelse sker med en ny
    verifikation (BFL 5 kap. 5 §).
 6. **Tenant kommer från sessionen**, aldrig från en parameter som en LLM fyller i.
-7. **Oåterkalleliga steg** (bokföring i Fortnox, låsning av period) ligger sist i
-   varje flöde, bakom ett aktivt godkännande.
+7. **Steg som blir bokföring** (export till SIE) ligger sist i varje flöde, bakom ett
+   aktivt godkännande.
 8. **Ändra bara det din nod äger.** Filerna står under `äger` i nodens spec.
 9. **Grinden avgör.** `make gate` ska vara grön innan du är klar.
 
@@ -47,7 +48,7 @@ Den här filen är ett index. Läs bara de filer som din uppgift behöver.
   är klar, och igen bara om något har ändrats sedan dess.
 - Mät inte prestanda och jämför inte gammalt mot nytt om uppgiften inte ber om det.
 - Kontrollera så mycket som behövs vid svårfångade fel och riskabla ändringar:
-  migreringar, RLS, journalen, momsen och allt som skriver till Fortnox.
+  migreringar, RLS, journalen, momsen, SIE-exporten och anropen till Fortnox.
 - Gör det du blev ombedd om. Ser du annat som är värt att göra: lista det sist och
   låt det vara.
 - Tänk själv. Det en annan agent säger, även en granskare, är något att pröva mot

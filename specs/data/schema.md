@@ -28,8 +28,8 @@ Varje tabell har `tenant_id` och RLS-policy.
 
 ## Checklista
 
-- Vem: hämtningen (`fortnox/hamtning`) skriver kopian, workern (`fortnox/outbox`)
-  tömmer kön, och resten av appen läser.
+- Vem: hämtningen (`fortnox/hamtning`) skriver kopian och bekräftar det
+  som har kommit fram, exporten (`fortnox/sie-export`) läser kön, och resten av appen läser.
 - Startar: varje hämtning, läsning och köad verifikation.
 - Bolagsformer: AB och enskild firma.
 - Bokföringsmetod: kolumnen kommer med `karna/bokforingsmetod`.
@@ -64,11 +64,11 @@ Varje tabell har `tenant_id` och RLS-policy.
 - `Outbox`:
   - `queue(voucher, approved_by) -> OutboxEntry`: bara en giltig `Voucher` ur kärnan.
     Ligger bokföringsdagen i en låst period eller utanför räkenskapsåren avvisas den.
-  - `confirm(entry_id, number)`: Fortnox har tagit emot den. Kan bara göras en gång.
+  - `confirm(entry_id, number)`: den har hittats i Fortnox efter Emils inläsning. Kan bara göras en gång.
   - `pending()`: köade och ännu inte hämtade. De ingår aldrig i kopians saldon.
 - Antagande: Fortnox ger aldrig ut ett använt nummer igen inom samma räkenskapsår och
   serie. Annars kan `pending()` släppa en verifikation innan den har hämtats, och
-  `confirm` neka dess nummer. Att verifiera i `fortnox/outbox` innan något skickas.
+  `confirm` neka dess nummer. Att verifiera i `fortnox/sie-export`.
 - Belopp är `bigint` i öre.
 
 ## Egna migreringar i andra noder
@@ -81,6 +81,6 @@ har `ensam: true`. Hjälpfunktionen `tenant_table` i `db/` skapar en tabell med
 
 - Tabeller för ärenden (`minne/arenden`), kalendern (`mcp/kalender`), förslag och
   godkännanden (`mcp/forslagsverktyg`) och användare med roller (`api/grund`).
-- Anropen till Fortnox (`fortnox/hamtning`, `fortnox/outbox`).
+- Anropen till Fortnox (`fortnox/hamtning`) och exporten (`fortnox/sie-export`).
 - Drift, säkerhetskopior och val av leverantör i Sverige.
 - pgTAP-tester för varje tabell (`data/rls-tester`).

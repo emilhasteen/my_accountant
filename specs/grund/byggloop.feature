@@ -73,3 +73,32 @@ Egenskap: Byggloopen väljer, låser och stoppar noder
     Givet filen "src/my_accountant/orphan.py" som ingen nod äger
     När driften kontrolleras
     Så rapporteras "src/my_accountant/orphan.py"
+
+  # ADR 0018
+  Scenariomall: Kod som kan skriva till Fortnox fäller grinden
+    Givet filen "<fil>" med koden "<kod>"
+    När läsningen från Fortnox kontrolleras
+    Så rapporteras "<fil>"
+
+    Exempel:
+      | fil                                | kod                                               |
+      | src/my_accountant/fortnox/client.py | http.post(url)                                   |
+      | src/my_accountant/fortnox/client.py | http.request('PUT', url)                         |
+      | src/my_accountant/fortnox/client.py | method = 'delete'                                |
+      | src/my_accountant/fortnox/fetch.py  | import httpx2                                    |
+      | src/my_accountant/fortnox/auth.py   | url = 'https://api.fortnox.se/3/vouchers'        |
+      | src/my_accountant/mcp/tools.py      | url = 'https://api.fortnox.se/3/vouchers'        |
+      | src/my_accountant/mcp/tools.py      | from my_accountant.fortnox.auth import token     |
+      | src/my_accountant/mcp/tools.py      | import fortnox_sdk                               |
+      | drift/skicka.py                     | url = 'https://api.fortnox.se/3/vouchers'        |
+
+  Scenariomall: Kod som bara läser från Fortnox går igenom
+    Givet filen "<fil>" med koden "<kod>"
+    När läsningen från Fortnox kontrolleras
+    Så rapporteras inget
+
+    Exempel:
+      | fil                                | kod                                               |
+      | src/my_accountant/fortnox/client.py | http.get('https://api.fortnox.se/3/vouchers')    |
+      | src/my_accountant/fortnox/auth.py   | http.post('https://apps.fortnox.se/oauth-v1/token') |
+      | src/my_accountant/mcp/tools.py      | http.post('https://example.com')                 |

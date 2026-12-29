@@ -29,12 +29,13 @@ Det införs i `grund/granskarprov` och körs för hand, inte i grinden.
 går att använda; då gäller den lokala grinden och Stop-hooken. Steg i dag:
 
 1. `specgraf`: headrarna är giltiga, inga cykler, alla beroenden och kontextfiler finns.
-2. `drift`: all kod under `src/`, `tests/`, `tools/` hör till en nod, och varje byggd
+2. `fortnox bara läsning`: ingen kod kan skriva till Fortnox (ADR 0018).
+3. `drift`: all kod under `src/`, `tests/`, `tools/` hör till en nod, och varje byggd
    nod har sina filer och ett test som binder dess `.feature`.
-3. `diffvakt` (på `bygg/<nod>`-grenar): bara nodens egna filer, bara status-raden i
+4. `diffvakt` (på `bygg/<nod>`-grenar): bara nodens egna filer, bara status-raden i
    specen, ADR:er får bara läggas till.
-4. `storleksbudget`: `CLAUDE.md` ≤ 100 rader, övriga kontextfiler ≤ 200.
-5. `ruff`, `ruff format`, `pyright` (strict), `pytest`.
+5. `storleksbudget`: `CLAUDE.md` ≤ 100 rader, övriga kontextfiler ≤ 200.
+6. `ruff`, `ruff format`, `pyright` (strict), `pytest`.
 
 Noden `grund/ci-grindar` lägger till mutationspoäng, gitleaks och semgrep. Evals
 kommer med `agenter/evals`. En grind läggs till av den nod som först behöver den.
@@ -42,5 +43,5 @@ kommer med `agenter/evals`. En grind läggs till av den nod som först behöver 
 ## Produktion: förtroende förtjänas
 
 Skuggläge först, sedan godkännande per förslag, sedan auto-godkännande bara för
-kalibrerade, återkommande fall. Oåterkalleliga steg mot Fortnox kräver alltid ett
-aktivt godkännande tills Emil ändrar det per tenant.
+kalibrerade, återkommande fall. Appen skriver aldrig till Fortnox (ADR 0018). Export
+till SIE kräver alltid ett aktivt godkännande tills Emil ändrar det per tenant.

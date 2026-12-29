@@ -26,7 +26,7 @@ bygger på det och behöver aldrig själva kontrollera inloggning, roll eller bo
 - Bolagsformer: AB och enskild firma, samma beteende.
 - Bokföringsmetod: berörs inte.
 - Lagregler: inga egna.
-- Oåterkalleligt: inget. Bokföring i Fortnox går via `fortnox/outbox`.
+- Oåterkalleligt: inget. Ny bokföring lämnar appen via `fortnox/sie-export`.
 - Test: scenarierna med tokens som testet signerar med en egen nyckel, och Schemathesis
   mot OpenAPI-specen: inget anrop ger 500. Invariant: hur många gånger och hur
   samtidigt samma skrivande anrop än skickas finns resultatet en gång.

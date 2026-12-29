@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import korning
+from .fortnox import check_fortnox_read_only
 from .kontroller import check_build_diff, check_drift, check_sizes, repo_files
 from .spec import SpecError, load_graph, validate
 
@@ -77,6 +78,9 @@ def run_gate(
             results.append(
                 _python_step("diffvakt", lambda: check_build_diff(root, loaded, base, node_id))
             )
+    results.append(
+        _python_step("fortnox bara läsning", lambda: check_fortnox_read_only(root, files))
+    )
     results.append(_python_step("storleksbudget", lambda: check_sizes(root, files)))
     results.append(_tool_step("ruff", ["ruff", "check", "."], root))
     results.append(_tool_step("ruff format", ["ruff", "format", "--check", "."], root))

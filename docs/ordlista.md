@@ -12,7 +12,8 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 | huvudbok | `ledger` | modulen `my_accountant.ledger` |
 | journal | `journal` | kärnans modell i minnet, append-only |
 | kopian (av Fortnox) | `LedgerCopy` | bara hämtningen skriver; Fortnox är master |
-| kön (till Fortnox) | `Outbox` | godkända verifikationer som inte är bokförda än |
+| kön (till Fortnox) | `Outbox` | godkända verifikationer som inte är bokförda än; de exporteras som SIE |
+| SIE-export | `SieExport` | en SIE-fil av typ 4 som Emil läser in i Fortnox |
 | konto, kontoplan | `Account`, `ChartOfAccounts` | BAS |
 | debet, kredit | `debit`, `credit` | |
 | belopp | `Money` | heltal i öre |

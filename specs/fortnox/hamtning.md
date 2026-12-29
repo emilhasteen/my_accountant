@@ -6,7 +6,7 @@ beroenden: [fortnox/adapter, data/schema]
 äger:
   - src/my_accountant/fortnox/fetch.py
   - tests/fortnox/test_fetch.py
-kontext: [docs/adr/0009-fortnox-ar-master.md, docs/arkitektur.md]
+kontext: [docs/adr/0009-fortnox-ar-master.md, docs/adr/0018-appen-skriver-aldrig-till-fortnox.md, docs/arkitektur.md]
 ensam: false
 ---
 
@@ -15,7 +15,9 @@ ensam: false
 ## Mål
 
 Allt som är bokfört i Fortnox hämtas till kopian, oavsett om det bokfördes via appen
-eller direkt i Fortnox. Fortnox är master, så hämtningen skriver aldrig dit.
+eller direkt i Fortnox. Fortnox är master, och appen skriver aldrig dit (ADR 0018). En
+verifikation som har exporterats (`fortnox/sie-export`) känns igen på sin referens och får
+sitt nummer.
 
 ## Checklista
 
