@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs
 from uuid import UUID, uuid4
 
 import httpx2
@@ -125,6 +126,114 @@ def login_service() -> Iterator[Login]:
     service = Login()
     yield service
     service.server.shutdown()
+
+
+class Auth0:
+    """The part of Auth0's Management API that a new company needs, with its rules."""
+
+    client_id = "bok-server"
+    client_secret = "hemlig-nyckel"
+
+    def __init__(self) -> None:
+        self.apis: dict[str, dict[str, Any]] = {}
+        self.grants: list[dict[str, Any]] = []
+        self.requests: list[str] = []
+        self.down = False
+        self.limit = 100
+        self.broken_path = ""
+        """Requests to this path fail, as if the service went away halfway."""
+        fake = self
+        lock = threading.Lock()
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                self.respond(None)
+
+            def do_POST(self) -> None:
+                length = int(self.headers["Content-Length"])
+                self.respond(json.loads(self.rfile.read(length)))
+
+            def respond(self, body: dict[str, Any] | None) -> None:
+                with lock:
+                    path, _, query = self.path.partition("?")
+                    fake.requests.append(f"{self.command} {path}")
+                    authorization = self.headers["Authorization"]
+                    status, answer = fake.answer(path, parse_qs(query), body, authorization)
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps(answer).encode())
+
+            def log_message(self, format: str, *args: object) -> None:
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}/"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def answer(
+        self,
+        path: str,
+        query: dict[str, list[str]],
+        body: dict[str, Any] | None,
+        authorization: str | None,
+    ) -> tuple[int, object]:
+        if self.down or path == self.broken_path:
+            return 503, {"message": "Service Unavailable"}
+        if path == "/oauth/token":
+            asked = {
+                "grant_type": "client_credentials",
+                "client_id": self.client_id,
+                "client_secret": self.client_secret,
+                "audience": f"{self.url}api/v2/",
+            }
+            if body != asked:
+                return 401, {"error": "access_denied", "error_description": "Unauthorized"}
+            return 200, {"access_token": "for-the-management-api", "token_type": "Bearer"}
+        if authorization != "Bearer for-the-management-api":
+            return 401, {"statusCode": 401, "message": "Invalid token"}
+        if path == "/api/v2/resource-servers":
+            return self._api(query, body)
+        if path == "/api/v2/client-grants":
+            return self._grant(query, body)
+        return 404, {"statusCode": 404, "message": "Not Found"}
+
+    def _api(self, query: dict[str, list[str]], body: dict[str, Any] | None) -> tuple[int, object]:
+        if body is None:
+            return 200, [self.apis[i] for i in query["identifiers"] if i in self.apis]
+        if body["identifier"] in self.apis:
+            return 409, {"statusCode": 409, "message": "The API already exists"}
+        if len(self.apis) >= self.limit:
+            message = "You reached the limit of entities of this type for this tenant."
+            return 403, {"statusCode": 403, "message": message, "errorCode": "too_many_entities"}
+        name = body.get("name", "")
+        if len(name) > 200 or "<" in name or ">" in name:
+            return 400, {"statusCode": 400, "message": "Payload validation error"}
+        self.apis[body["identifier"]] = {"signing_alg": "HS256"} | body
+        return 201, self.apis[body["identifier"]]
+
+    def _grant(
+        self, query: dict[str, list[str]], body: dict[str, Any] | None
+    ) -> tuple[int, object]:
+        if body is None:
+            wanted = {name: values[0] for name, values in query.items()}
+            return 200, [grant for grant in self.grants if wanted.items() <= grant.items()]
+        if any(grant["audience"] == body["audience"] for grant in self.grants):
+            return 409, {"statusCode": 409, "message": "The grant already exists"}
+        self.grants.append(body)
+        return 201, body
+
+    def lets_claude_in(self, address: str) -> bool:
+        """Whether a user can log in to the address from Claude, which is a third party."""
+        api = self.apis.get(address, {})
+        return api.get("signing_alg") == "RS256" and any(
+            grant["audience"] == address
+            and grant.get("default_for") == "third_party_clients"
+            and grant.get("subject_type") == "user"
+            and grant.get("allow_all_scopes") is True
+            and "client_id" not in grant
+            for grant in self.grants
+        )
 
 
 EMIL = "login|emil"
