@@ -61,10 +61,11 @@ Egenskap: Frister för alla bolag visas i en lista
     När den markeras som klar
     Så säger svaret att koden inte finns, utan att nämna tenant C
 
-  Scenario: Bara klarmarkering går att skriva från listan
+  Scenario: Bara kalendern nås i de bolag som finns
     Givet en inloggning för alla bolag
     När verktygen listas
-    Så finns bara "visa_alla_kalendrar" och "klarmarkera"
+    Så finns "visa_alla_kalendrar" och "klarmarkera"
+    Och inget verktyg läser eller ändrar något annat än kalendern i ett befintligt bolag
 
   Scenario: Alla bolag och ett bolags bokföring i samma chatt
     Givet instruktionerna från tenant A:s anslutning och från anslutningen för alla bolag

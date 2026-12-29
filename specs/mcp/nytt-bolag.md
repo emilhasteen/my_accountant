@@ -18,6 +18,7 @@ kontext:
   - docs/adr/0003-postgres-rls-per-tenant.md
   - docs/adr/0012-extern-inloggning.md
   - docs/adr/0016-anslutning-for-alla-bolags-kalendrar.md
+  - docs/adr/0017-nya-bolag-skapas-fran-alla-bolag.md
   - specs/mcp/kalender-alla.md
   - specs/drift/server.md
 ensam: true
@@ -46,7 +47,7 @@ bolagets uppgifter, och därefter har bolaget en kalender. Inget görs på serve
 
 ## Gränssnitt
 
-- `skapa_bolag(namn, anrop_id)` svarar med bolagets namn, adress och nästa steg: lägg till
+- `skapa_bolag(namn, anrop_id)` finns i "Alla bolag" (ADR 0017) och svarar med bolagets namn, adress och nästa steg: lägg till
   adressen under Customize > Connectors i Claude, logga in och börja med
   `visa_bolagsuppgifter`. Anslutningen läggs alltid till för hand, eftersom en server inte
   kan göra det i Claude.
@@ -72,12 +73,7 @@ bolagets uppgifter, och därefter har bolaget en kalender. Inget görs på serve
 
 ## Öppna frågor
 
-1. Var ska verktyget finnas?
-   A) i "Alla bolag" (rekommenderas: ingen extra anslutning). ADR 0016 säger att den bara
-   når kalendern, så en ny ADR behövs, och scenariot om vad som går att skriva i
-   `mcp/kalender-alla` ändras.
-   B) i en egen anslutning, som bara är på när ett bolag ska skapas.
-2. Hur läggs adressen in hos Auth0?
+1. Hur läggs adressen in hos Auth0?
    A) av appen (rekommenderas). Nyckeln behöver `create:resource_servers` och
    `create:client_grants`. Den senare kan troligen användas för att ge nyckeln fler
    rättigheter, så den ska behandlas som full kontroll över inloggningstjänsten.
