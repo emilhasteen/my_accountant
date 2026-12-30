@@ -224,6 +224,29 @@ def test_a_struck_row_is_not_read_and_an_added_row_is_read_once() -> None:
     assert rows == (row(6250, 50000), row(1930, -50000))
 
 
+def test_the_copy_of_an_added_row_can_lack_the_signature() -> None:
+    # This is how Fortnox writes a voucher that has been corrected.
+    rows = rows_of(
+        '#TRANS 1930 {} -500 "" "" 0',
+        '#BTRANS 6250 {} 500 "" "" 0 "Anna Ek"',
+        '#RTRANS 6540 {} 400 "" "Porto" 0 "Anna Ek"',
+        '#TRANS 6540 {} 400 "" "Porto" 0',
+        '#RTRANS 6540 {} 100 "" "" 0 "Anna Ek"',
+        '#TRANS 6540 {} 100 "" "" 0',
+    )
+    assert [(r.account.value, r.debit - r.credit) for r in rows] == [
+        (1930, Money(-50000)),
+        (6540, Money(40000)),
+        (6540, Money(10000)),
+    ]
+
+
+def test_a_row_that_differs_from_the_added_row_is_not_its_copy() -> None:
+    added = '#RTRANS 6250 {} 100 "" "Porto" 0 "Anna Ek"'
+    other = '#TRANS 6250 {} 100 "" "Frakt" 0'
+    assert len(rows_of(added, other, trans(1930, -20000))) == 3
+
+
 def test_an_added_row_without_its_copy_is_read() -> None:
     rows = rows_of(trans(6250, 50000, kind="RTRANS"), trans(1930, -50000))
     assert rows == (row(6250, 50000), row(1930, -50000))
