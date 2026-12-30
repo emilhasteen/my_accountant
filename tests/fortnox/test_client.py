@@ -318,6 +318,7 @@ def test_it_tries_three_times_more_when_fortnox_says_wait(
     [
         (failed(403, 2001101, "Det finns ingen aktiv licens för önskat scope"), "LICENSE_MISSING"),
         (failed(400, 2001103, "Api-licens saknas."), "LICENSE_MISSING"),
+        (failed(404, 2000404, "Kan inte hitta det"), "FORTNOX_REFUSED"),
         (httpx2.Response(500), "FORTNOX_UNAVAILABLE"),
         (httpx2.Response(503, text="<html>"), "FORTNOX_UNAVAILABLE"),
     ],

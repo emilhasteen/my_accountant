@@ -18,7 +18,9 @@ is the stand-in in ``test_client.py``. The shape of the answers, where the spec 
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
@@ -35,7 +37,7 @@ from test_client import API, SCOPES, TOKENS, FakeFortnox, busiest
 from my_accountant.api.access import Role
 from my_accountant.db.session import tenant_session
 from my_accountant.fortnox import FortnoxError, connection
-from my_accountant.fortnox.client import NotReadOnly, ReadOnlyTransport
+from my_accountant.fortnox.client import NotReadOnly, reading
 from my_accountant.fortnox.connection import Fortnox, FortnoxSettings
 from my_accountant.ledger.company import CompanyForm
 from my_accountant.ledger.money import Money
@@ -358,8 +360,8 @@ def _(ctx: Ctx) -> None:
 @when(parsers.parse('ett anrop med "{method}" försöker nå Fortnox API'))
 def _(ctx: Ctx, method: str) -> None:
     ctx.fake.sent.clear()
-    guarded = ReadOnlyTransport(httpx2.MockTransport(ctx.fake.answer))
-    with httpx2.Client(transport=guarded) as http, pytest.raises(NotReadOnly):
+    # What every client reads through.
+    with reading(httpx2.MockTransport(ctx.fake.answer)) as http, pytest.raises(NotReadOnly):
         http.request(method, f"{API}vouchers", json={"Voucher": {}})
 
 
@@ -633,7 +635,58 @@ def test_claude_is_told_to_show_the_name_and_wait_for_a_yes(ctx: Ctx) -> None:
     assert "namn" in tools["bekrafta_fortnox"]
 
 
+def test_the_company_that_is_confirmed_is_the_one_that_was_compared(ctx: Ctx) -> None:
+    """Even when another one is approved at the same moment."""
+    ctx.profile(CompanyForm.AB, NUMBER)
+    ctx.approve()
+    with ThreadPoolExecutor(1) as pool:
+        with tenant_session(ctx.server.db.app, ctx.tenant) as conn:
+            conn.execute(
+                text(
+                    "UPDATE fortnox_connections"
+                    " SET fortnox_tenant_id = 202, organisation_number = '556000-0002'"
+                )
+            )
+            confirming = pool.submit(ctx.tool, "bekrafta_fortnox", godkand=True)
+            waits = text("SELECT count(*) FROM pg_locks WHERE NOT granted")
+            with ctx.server.db.owner.connect() as other:
+                until = time.monotonic() + 10
+                while not other.execute(waits).scalar_one():
+                    assert time.monotonic() < until and not confirming.done()
+        confirming.result()
+    assert ctx.code == "WRONG_COMPANY"
+    assert ctx.show()["kopplad"] is None
+
+
 # --- The server ---
+
+
+def test_the_application_starts_without_the_keys(
+    db: Database, login_service: Login, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As on a server, where the environment decides."""
+    for name in ("FORTNOX_CLIENT_ID", "FORTNOX_CLIENT_SECRET"):
+        monkeypatch.delenv(name, raising=False)
+    connection.fortnox.cache_clear()
+    with running(db, login_service) as server:
+        tenant = db.new_tenant()
+        server.role(tenant, EMIL, Role.MANAGER)
+        claude = Claude(server, tenant)
+        assert claude.use("vilket_bolag")["roll"] == "ansvarig"
+        with pytest.raises(ToolFailed) as caught:
+            claude.change("koppla_fortnox")
+    connection.fortnox.cache_clear()
+    assert caught.value.problem["code"] == "NOT_CONFIGURED"
+
+
+def test_the_log_of_requests_does_not_get_the_code(ctx: Ctx) -> None:
+    address = "/fortnox/klar?code=engangskod&state=hemligt"
+    args = ("127.0.0.1:1", "GET", address, "1.1", 200)
+    form = '%s - "%s %s HTTP/%s" %d'
+    record = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, form, args, None)
+    assert logging.getLogger("uvicorn.access").filter(record)
+    assert "GET /fortnox/klar" in record.getMessage()
+    assert "engangskod" not in record.getMessage() and "hemligt" not in record.getMessage()
 
 
 def test_the_keys_reach_the_application_but_are_not_required() -> None:
