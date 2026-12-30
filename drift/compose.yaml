@@ -39,6 +39,9 @@ services:
       AUTH_ADMIN_CLIENT_ID: ${AUTH_ADMIN_CLIENT_ID:-}
       AUTH_ADMIN_CLIENT_SECRET: ${AUTH_ADMIN_CLIENT_SECRET:-}
       FAR_SKAPA_BOLAG: ${FAR_SKAPA_BOLAG:-}
+      # Without these everything but Fortnox works.
+      FORTNOX_CLIENT_ID: ${FORTNOX_CLIENT_ID:-}
+      FORTNOX_CLIENT_SECRET: ${FORTNOX_CLIENT_SECRET:-}
       DATABASE_URL: postgresql+psycopg://app_login:${DB_APP_PASSWORD:?}@db/bok
     healthcheck:
       test: [CMD, python, -c, "import urllib.request as r; r.urlopen('http://localhost:8000/halsa', timeout=5)"]
