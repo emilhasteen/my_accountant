@@ -16,7 +16,15 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, ProgrammingError
 
-from my_accountant.db.copy import FetchedVoucher, LedgerCopy, Snapshot
+from my_accountant.db.copy import (
+    AccountRow,
+    FetchedVoucher,
+    LedgerCopy,
+    OpeningBalancesMissing,
+    Snapshot,
+    YearContents,
+    YearNotFetched,
+)
 from my_accountant.db.numbers import VoucherNumber
 from my_accountant.db.outbox import NotBookable, Outbox, OutboxEntry
 from my_accountant.db.session import tenant_session
@@ -74,8 +82,27 @@ def snapshot(
     locked_through: date | None = None,
     years: tuple[FinancialYear, ...] = YEARS,
     complete: bool = False,
+    contents: tuple[YearContents, ...] = (),
+    at: datetime = NOON,
 ) -> Snapshot:
-    return Snapshot(years, locked_through, vouchers, fetched_at=NOON, complete=complete)
+    return Snapshot(years, locked_through, vouchers, at, complete, contents)
+
+
+def contents(
+    year: FinancialYear = Y2026,
+    names: dict[int, str] | None = None,
+    opening: dict[int, int] | None = None,
+    attached: tuple[str, ...] = (),
+) -> YearContents:
+    """What is in a year besides its vouchers. Amounts are in öre."""
+    return YearContents(
+        financial_year=year,
+        accounts={AccountNumber(account): name for account, name in (names or {}).items()},
+        opening_balances=None
+        if opening is None
+        else {AccountNumber(account): Money(ore) for account, ore in opening.items()},
+        attached=frozenset(VoucherNumber.parse(number) for number in attached),
+    )
 
 
 @dataclass
@@ -177,6 +204,14 @@ CHANGES_TO_THE_COPY = [
     "UPDATE ledger_state SET locked_through = NULL",
     "UPDATE financial_years SET end_date = start_date",
     "TRUNCATE vouchers CASCADE",
+    "INSERT INTO accounts SELECT * FROM accounts",
+    "UPDATE accounts SET name = 'Annat'",
+    "DELETE FROM accounts",
+    "INSERT INTO opening_balances SELECT * FROM opening_balances",
+    "UPDATE opening_balances SET amount_ore = 0",
+    "DELETE FROM opening_balances",
+    "INSERT INTO attached_vouchers SELECT * FROM attached_vouchers",
+    "DELETE FROM attached_vouchers",
 ]
 
 
@@ -251,6 +286,9 @@ TENANT_TABLES = [
     "vouchers",
     "voucher_rows",
     "current_vouchers",
+    "accounts",
+    "opening_balances",
+    "attached_vouchers",
     "outbox",
     "outbox_rows",
     "outbox_receipts",
@@ -260,6 +298,8 @@ TENANT_TABLES = [
 @when("verifikationerna läses utan att bolag är angivet")
 def _(ctx: Ctx) -> None:
     ctx.confirm(ctx.queue(approved()), "A13")
+    known = contents(names={1930: "Bank"}, opening={1930: 1}, attached=("A12",))
+    ctx.save(snapshot(fetched("A12"), complete=True, contents=(contents(Y2025), known)))
     for role in (ctx.db.app, ctx.db.sync):
         with role.connect() as conn:
             for table in TENANT_TABLES:
@@ -611,3 +651,145 @@ def test_no_role_bypasses_row_level_security(db: Database) -> None:
     )
     with db.owner.connect() as conn:
         assert len(conn.execute(query).all()) == 4
+
+
+# --- What fortnox/hamtning adds to the copy ---
+
+
+def test_saving_says_what_was_new_changed_and_gone(ctx: Ctx) -> None:
+    def save(*vouchers: FetchedVoucher, years: tuple[FinancialYear, ...] = YEARS) -> list[str]:
+        with tenant_session(ctx.db.sync, ctx.tenant) as conn:
+            changes = LedgerCopy(conn).save(snapshot(*vouchers, years=years, complete=True))
+        parts = {"ny": changes.new, "ändrad": changes.changed, "borta": changes.gone}
+        return [f"{what} {v.number}" for what, found in parts.items() for v in found]
+
+    assert save(fetched("A1"), fetched("A2")) == ["ny A1", "ny A2"]
+    assert save(fetched("A1"), fetched("A2")) == []
+    assert save(fetched("A1", description="Frakt"), fetched("L5")) == [
+        "ny L5",
+        "ändrad A1",
+        "borta A2",
+    ]
+    assert save(years=(Y2025,)) == ["borta A1", "borta L5"]
+
+
+def test_contents_need_a_complete_fetch_of_every_year() -> None:
+    both = (contents(Y2025), contents(Y2026))
+    snapshot(complete=True, contents=both)
+    with pytest.raises(ValueError):
+        snapshot(complete=False, contents=both)
+    with pytest.raises(ValueError):
+        snapshot(complete=True, contents=both[:1])
+    with pytest.raises(ValueError):
+        snapshot(complete=True, contents=(*both, both[0]))
+
+
+def save_contents(ctx: Ctx, found: YearContents, *vouchers: FetchedVoucher) -> None:
+    ctx.save(snapshot(*vouchers, complete=True, contents=(contents(Y2025), found)))
+
+
+def test_opening_balances_are_known_missing_or_not_fetched(ctx: Ctx) -> None:
+    with pytest.raises(YearNotFetched):
+        ctx.read(lambda copy: copy.opening_balances(Y2026))
+    ctx.fetch(fetched("A12"))  # Not everything, so nothing is known about the year as a whole.
+    with pytest.raises(YearNotFetched):
+        ctx.read(lambda copy: copy.opening_balances(Y2026))
+    save_contents(ctx, contents(opening={1930: 100000, 2081: -100000}))
+    balances = ctx.read(lambda copy: copy.opening_balances(Y2026))
+    assert balances == {BANK: Money(100000), AccountNumber(2081): Money(-100000)}
+    assert balances[POSTAGE] == ZERO
+    with pytest.raises(OpeningBalancesMissing):
+        ctx.read(lambda copy: copy.opening_balances(Y2025))
+    save_contents(ctx, contents(opening={1930: 1}))
+    assert ctx.read(lambda copy: copy.opening_balances(Y2026)) == {BANK: Money(1)}
+    save_contents(ctx, contents())
+    with pytest.raises(OpeningBalancesMissing):
+        ctx.read(lambda copy: copy.opening_balances(Y2026))
+
+
+def test_the_two_problems_have_codes_and_reasons(ctx: Ctx) -> None:
+    with pytest.raises(YearNotFetched) as not_fetched:
+        ctx.read(lambda copy: copy.opening_balances(Y2026))
+    save_contents(ctx, contents())
+    with pytest.raises(OpeningBalancesMissing) as missing:
+        ctx.read(lambda copy: copy.opening_balances(Y2026))
+    assert not_fetched.value.error.code == "YEAR_NOT_FETCHED"
+    assert missing.value.error.code == "OPENING_BALANCES_MISSING"
+    for caught in (not_fetched, missing):
+        assert "2026-12-31" in caught.value.error.message
+
+
+def test_a_year_is_complete_as_of_its_last_complete_fetch(ctx: Ctx) -> None:
+    def complete_as_of() -> datetime | None:
+        return ctx.read(lambda copy: copy.complete_as_of(Y2026))
+
+    assert complete_as_of() is None
+    ctx.fetch(fetched("A12"))
+    assert complete_as_of() is None
+    ctx.save(snapshot(complete=True, contents=(contents(Y2025), contents())))
+    assert complete_as_of() == NOON
+    ctx.save(snapshot(fetched("A13"), at=NOON + timedelta(days=1)))
+    assert complete_as_of() == NOON
+    ctx.save(snapshot(years=(Y2025,), complete=True, at=NOON + timedelta(days=2)))
+    assert complete_as_of() is None
+    ctx.save(snapshot(at=NOON + timedelta(days=3)))  # The year is back, but not what is in it.
+    assert complete_as_of() is None
+
+
+def test_accounts_and_attachments_are_those_of_the_year(ctx: Ctx) -> None:
+    old = contents(Y2025, {1930: "Gamla banken"}, attached=("A12",))
+    new = contents(Y2026, {1930: "Banken", 6250: "Porto"}, attached=("L5",))
+    ctx.save(snapshot(complete=True, contents=(old, new)))
+    assert ctx.read(lambda copy: copy.accounts(Y2025)) == {BANK: "Gamla banken"}
+    assert ctx.read(lambda copy: copy.accounts(Y2026)) == {BANK: "Banken", POSTAGE: "Porto"}
+    for year, number, attached in (
+        (Y2025, "A12", True),
+        (Y2026, "A12", False),
+        (Y2026, "L5", True),
+    ):
+        wanted = VoucherNumber.parse(number)
+        assert ctx.read(lambda c, y=year, n=wanted: c.has_attachment(y, n)) is attached
+
+
+def test_the_rows_of_an_account(ctx: Ctx) -> None:
+    def voucher(number: str, day: date, *rows: tuple[int, str | None]) -> FetchedVoucher:
+        found = [
+            VoucherRow(BANK, Money(ore), ZERO, note)
+            if ore > 0
+            else VoucherRow(BANK, ZERO, Money(-ore), note)
+            for ore, note in rows
+        ]
+        total = sum(ore for ore, _ in rows)
+        found.append(VoucherRow(POSTAGE, ZERO, Money(total)))
+        return replace(fetched(number), booking_date=day, rows=tuple(found))
+
+    first, last = date(2026, 3, 1), date(2026, 3, 31)
+    ctx.save(
+        snapshot(
+            voucher("A10", last, (100, None)),
+            voucher("A9", last, (200, "Rad"), (-50, " ")),
+            voucher("L1", first, (300, "")),
+            voucher("A1", first - timedelta(days=1), (400, None)),
+            voucher("A2", last + timedelta(days=1), (500, None)),
+            replace(fetched("A3", Y2025), booking_date=date(2025, 3, 5)),
+            complete=True,
+        )
+    )
+    a9, a10, l1 = (VoucherNumber.parse(number) for number in ("A9", "A10", "L1"))
+    assert ctx.read(lambda copy: copy.account_rows(Y2026, BANK, first, last)) == (
+        AccountRow(first, "Porto", Money(300), l1),
+        AccountRow(last, "Rad", Money(200), a9),
+        AccountRow(last, "Porto", Money(-50), a9),
+        AccountRow(last, "Porto", Money(100), a10),
+    )
+    assert ctx.read(lambda copy: copy.account_rows(Y2026, BANK, last, first)) == ()
+
+
+def test_the_rows_of_an_account_are_only_those_that_apply(ctx: Ctx) -> None:
+    ctx.fetch(fetched("A1"), fetched("A2"))
+    ctx.save(snapshot(fetched("A1", description="Frakt"), complete=True))
+    rows = ctx.read(lambda copy: copy.account_rows(Y2026, BANK, Y2026.start, Y2026.end))
+    assert [(row.text, str(row.number)) for row in rows] == [("Frakt", "A1")]
+    other = ctx.db.new_tenant()
+    everything = (Y2026.start, Y2026.end)
+    assert ctx.read(lambda copy: copy.account_rows(Y2026, BANK, *everything), other) == ()
