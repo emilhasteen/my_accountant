@@ -19,6 +19,8 @@ from my_accountant.ledger.money import Money
 from my_accountant.ledger.voucher import VoucherRow
 
 _ZERO = Money(0)
+_SIGNATURE = 6
+"""The place of the signature among the fields of a row, after the label."""
 _THIS_YEAR = "0"
 _FIELD = re.compile(
     r'\s*(?:"(?P<quoted>(?:\\"|[^"])*)"(?=\s|$)'
@@ -194,7 +196,7 @@ class _Reader:
             case "#RTRANS":
                 self._added = fields
             case "#TRANS":
-                if fields == added:
+                if added is not None and _is_copy(fields, added):
                     return  # The copy for programs that do not know of added rows.
             case _:
                 raise ValueError(f"{label} hör inte hemma i en verifikation")
@@ -207,6 +209,11 @@ def _voucher(fields: list[str]) -> _OpenVoucher:
         raise ValueError(f"en verifikation i serie {series} saknar nummer")
     description = fields[4] if len(fields) > 4 else ""
     return _OpenVoucher(VoucherNumber(series, int(number)), day, description, [])
+
+
+def _is_copy(fields: list[str], added: list[str]) -> bool:
+    """Whether they are the same row. Fortnox signs the added row, but not its copy."""
+    return fields[:_SIGNATURE] == added[:_SIGNATURE]
 
 
 def _row(fields: list[str]) -> VoucherRow:

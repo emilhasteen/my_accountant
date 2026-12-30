@@ -67,7 +67,8 @@ Fortnox (ADR 0018).
   `settings/lockedperiod` och `voucherfileconnections` per år.
 - Ur filen: kontoplan med namn, ingående balanser och verifikationer med rader. Raderna är
   de som gäller nu: strukna rader (`#BTRANS`) är inte med, och tillagda (`#RTRANS`) räknas en
-  gång. Teckentabellen är CP437. Organisationsnumret läses inte.
+  gång. Fortnox skriver signaturen på den tillagda raden men inte på dess kopia (`#TRANS`), så
+  signaturen jämförs inte. Teckentabellen är CP437. Organisationsnumret läses inte.
 - Varje konto kontrolleras: ingående balans plus rader ska vara filens `#UB`, och raderna på
   ett resultatkonto ska vara `#RES`. Stämmer något inte sparas inget, och felet
   `DOES_NOT_ADD_UP` säger vilket år, konto och belopp.
