@@ -565,6 +565,63 @@ def test_updating_again_keeps_everything(ctx: Ctx) -> None:
     assert ctx.claude.use("visa_arende", nummer=1)["titel"] == "Hotellet"
 
 
+# --- The login of the fetch from Fortnox ---
+
+WHO = """
+import os
+from sqlalchemy import create_engine, text
+with create_engine(os.environ["DATABASE_SYNC_URL"]).connect() as conn:
+    print(conn.execute(text("SELECT current_user || ' ' || rolsuper::text || ' '"
+        " || rolbypassrls::text FROM pg_roles WHERE rolname = current_user")).scalar())
+"""
+
+
+def sync_password(machine: Machine) -> str:
+    lines = (machine.folder / "drift/.env").read_text().splitlines()
+    [password] = [line.partition("=")[2] for line in lines if line.startswith("DB_SYNC_PASSWORD=")]
+    assert len(password) == 48
+    return password
+
+
+def logs_in_from_the_app(machine: Machine) -> str:
+    return machine.do("docker", "compose", "exec", "-T", "app", "python", "-c", WHO).decode()
+
+
+def test_the_fetch_has_a_login_of_its_own(machine: Machine) -> None:
+    assert logs_in_from_the_app(machine).strip() == "sync_login false false"
+    roles = (
+        "SELECT string_agg(r.rolname, ',') FROM pg_auth_members AS m"
+        " JOIN pg_roles AS r ON r.oid = m.roleid WHERE m.member = 'sync_login'::regrole"
+    )
+    assert machine.sql(roles) == "sync"
+
+
+def test_an_update_gives_a_running_server_the_login(machine: Machine) -> None:
+    """The server was started before there was one, so its settings lack the password."""
+    before = sync_password(machine)
+    settings = machine.folder / "drift/.env"
+    kept = [line for line in settings.read_text().splitlines() if "DB_SYNC_PASSWORD" not in line]
+    settings.write_text("\n".join(kept))  # The last line has no end either.
+    machine.sql("DROP ROLE sync_login")
+    machine.do("docker", "compose", "up", "-d", "--wait", "--no-build")  # Works without it.
+    told = machine.do("./uppdatera").decode()
+    created = sync_password(machine)
+    assert created != before
+    assert ".env" in told and created not in told
+    assert settings.read_text().startswith("\n".join(kept) + "\n")
+    assert logs_in_from_the_app(machine).startswith("sync_login")
+    machine.do("./uppdatera")
+    assert sync_password(machine) == created
+    done = machine.run("docker", "compose", "logs", "--no-color")
+    assert created not in (done.stdout + done.stderr).decode()
+
+
+def test_the_password_of_the_settings_is_the_one_that_works(machine: Machine) -> None:
+    machine.sql("ALTER ROLE sync_login PASSWORD 'annat'")
+    machine.do("./uppdatera")
+    assert logs_in_from_the_app(machine).startswith("sync_login")
+
+
 def test_a_broken_copy_restores_nothing(ctx: Ctx, empty: Machine) -> None:
     ctx.add_case()
     ctx.machine.do("./kopiera")
