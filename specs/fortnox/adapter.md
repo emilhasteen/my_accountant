@@ -1,7 +1,7 @@
 ---
 id: fortnox/adapter
 titel: Koppla ett bolag till Fortnox, med en klient som bara läser
-status: klar för bygg
+status: byggd
 beroenden: [api/grund, mcp/server, minne/foretagsprofil, drift/server]
 äger:
   - src/my_accountant/fortnox/__init__.py
