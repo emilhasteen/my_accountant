@@ -39,7 +39,12 @@ def unavailable() -> FortnoxError:
 
 
 def refused(status: int) -> FortnoxError:
-    return FortnoxError(502, "FORTNOX_REFUSED", f"Fortnox godtog inte frågan (svar {status})")
+    return FortnoxError(
+        502,
+        "FORTNOX_REFUSED",
+        f"Fortnox godtog inte frågan (svar {status}). Händer det igen är det ett fel i appen som"
+        " behöver rättas",
+    )
 
 
 def not_configured(missing: tuple[str, ...]) -> FortnoxError:

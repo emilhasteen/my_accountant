@@ -120,6 +120,7 @@ class Fortnox:
     def approved(self, code: str, redirect_uri: str) -> _Company:
         """The company that the user chose at Fortnox."""
         token = self._login.exchange(code, redirect_uri)
+        # Which company it is, and so which limit it has, is not known until it has answered.
         client = FortnoxClient(
             self._http, self._limiter(), self._sleep, lambda: token, lambda _: None
         )
@@ -248,6 +249,8 @@ class ConnectionStore:
 
     def confirm(self, subject: str) -> None:
         """Use the approval that waits, in place of any earlier one."""
+        # A new approval must not take the place of the one that is checked here.
+        self._conn.execute(text("SELECT FROM fortnox_connections WHERE NOT confirmed FOR UPDATE"))
         waiting = self.status().waiting
         if waiting is None:
             raise _nothing_to_confirm()
@@ -264,6 +267,7 @@ class ConnectionStore:
                 text(
                     "UPDATE fortnox_connections"
                     " SET confirmed = true, confirmed_at = :now, confirmed_by = :subject"
+                    " WHERE NOT confirmed"
                 ),
                 {"now": self._fortnox.now(), "subject": subject},
             )

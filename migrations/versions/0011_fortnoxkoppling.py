@@ -1,6 +1,7 @@
 """Which company at Fortnox each company is connected to, and the links that are being used.
 
-No key or token is saved. Of a link only a hash is kept.
+No key or token is saved. The link itself is only in the saved answer of the call that made
+it, as for every other change, and it stops working after 15 minutes.
 """
 
 from __future__ import annotations
