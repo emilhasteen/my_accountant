@@ -362,6 +362,28 @@ def test_an_answer_goes_before_what_would_follow(new: New) -> None:
     assert (row["varde"], row["kommer_fran"]) == (True, "svar")
 
 
+@pytest.mark.parametrize(
+    ("start", "changes", "fact"),
+    [
+        ("2031-01-01", {}, "fran"),  # The calendar reaches three years ahead.
+        ("2206-01-01", {}, "fran"),
+        (START, {"over_40_mnkr": True}, "momsperiod"),  # It needs VAT every month.
+    ],
+)
+def test_facts_that_the_calendar_cannot_use_are_found_before_anything_is_created(
+    new: New, start: str, changes: dict[str, object], fact: str
+) -> None:
+    new.facts = FACTS | changes
+    new.try_out(new.facts, start)
+    assert new.errors().keys() == {fact}
+    assert fact in new.questions()
+    assert new.nothing_created()
+    new.create(fran=start)
+    assert new.ctx.failure is not None
+    assert [fact in e["message"] for e in new.ctx.failure.problem["errors"]] == [True]
+    assert new.nothing_created()
+
+
 def test_a_name_that_is_taken_is_found_before_the_questions(new: New) -> None:
     new.create()
     with pytest.raises(ToolFailed) as caught:

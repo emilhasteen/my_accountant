@@ -1,9 +1,9 @@
 """The calendars of every company that a user has a role in (ADR 0016), and new companies.
 
 It has an address and a token of its own. In the companies that exist it reaches nothing but
-the calendars, and it can add a new, empty one (ADR 0017). Each company is read and changed in
-a transaction of its own, which only sees that company. The company of a mark follows from the
-code of the row, never from a parameter.
+the calendars, and it can add a new one with its facts (ADR 0017 and 0019). Each company is
+read and changed in a transaction of its own, which only sees that company. The company of a
+mark follows from the code of the row, never from a parameter.
 """
 
 from __future__ import annotations
@@ -56,11 +56,12 @@ _PARTLY = "Rader i andra bolag kan ha ändrats: visa listan igen"
 
 INSTRUCTIONS = """\
 Den här anslutningen, "Alla bolag", visar kalendern för alla bolag där användaren har en roll. \
-Den når ingen bokföring och inga uppgifter om bolagen. Av ett ärende som är kopplat till en \
-aktivitet visas bara nummer och status.
+Den når ingen bokföring och inte uppgifterna om bolag som redan finns. Av ett ärende som är \
+kopplat till en aktivitet visas bara nummer och status.
 
-Härifrån kan ett nytt bolag skapas med skapa_bolag. Bolagets uppgifter läggs sedan in i dess \
-egen anslutning, som användaren själv lägger till i Claude.
+Härifrån kan ett nytt bolag skapas med alla sina uppgifter: prova_nytt_bolag visar vad som \
+saknas och skapa_bolag skapar bolaget. Uppgifterna ändras sedan i bolagets egen anslutning, som \
+användaren själv lägger till i Claude.
 
 Den kan vara på samtidigt som ett bolags egen anslutning. Bokföring och ärenden gäller alltid \
 bolaget vars egen anslutning är på, även när rader för andra bolag nyss har visats. Gäller \
@@ -80,6 +81,7 @@ def create_server() -> MCPServer:
     server = MCPServer("alla_bolag", instructions=INSTRUCTIONS, log_level=None)
     server.add_tool(show_calendars_tool, name="visa_alla_kalendrar", annotations=READS)
     server.add_tool(mark_rows_tool, name="klarmarkera", annotations=WRITES)
+    server.add_tool(try_company_tool, name="prova_nytt_bolag", annotations=READS)
     server.add_tool(create_company_tool, name="skapa_bolag", annotations=WRITES)
     return server
 
@@ -336,20 +338,35 @@ async def mark_rows(
         return await run_in_threadpool(companies.mark, body.codes, body.done, idempotency_key)
 
 
+def _creator(
+    request: Request,
+    settings: Annotated[CreationSettings, Depends(new_company.settings)],
+    at: Annotated[datetime, Depends(now)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> new_company.Creator:
+    access: Access = request.app.state.access
+    subject = access.tokens.subject(authorization, None)
+    return new_company.Creator(access, settings, subject, at)
+
+
+Creator = Annotated[new_company.Creator, Depends(_creator)]
+
+
+@router.post("/bolag/prov")
+async def try_company(body: new_company.NewCompany, creator: Creator) -> dict[str, Any]:
+    async with creator.access.slots:
+        return await run_in_threadpool(creator.try_out, body)
+
+
 @router.post("/bolag")
 async def create_company(
     body: new_company.NewCompany,
-    request: Request,
-    settings: Annotated[CreationSettings, Depends(new_company.settings)],
+    creator: Creator,
     idempotency_key: Annotated[CallId, Header()],
-    authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
-    access: Access = request.app.state.access
-    subject = await run_in_threadpool(access.tokens.subject, authorization, None)
-    creator = new_company.Creator(access, settings, subject)
     # One at a time, so that two calls with the same name cannot both find it free.
-    async with new_company.ONE_AT_A_TIME, access.slots:
-        return await run_in_threadpool(creator.create, body.name, idempotency_key)
+    async with new_company.ONE_AT_A_TIME, creator.access.slots:
+        return await run_in_threadpool(creator.create, body, idempotency_key)
 
 
 # --- Tools ---
@@ -396,14 +413,50 @@ async def mark_rows_tool(
     )
 
 
-async def create_company_tool(
-    ctx: Context, namn: new_company.Name, anrop_id: CallId
+async def try_company_tool(
+    ctx: Context,
+    namn: new_company.Name,
+    fran: new_company.Start = None,
+    uppgifter: new_company.Facts = None,
 ) -> dict[str, Any]:
-    """Skapa ett nytt, tomt bolag med användaren som ansvarig.
+    """Visa vad som saknas för att skapa ett nytt bolag. Inget ändras.
 
-    Använd det bara när användaren har bett om ett nytt bolag och sagt vad det heter. Får du
-    inget svar: gör om anropet med samma anrop_id, så blir det inte två bolag.
-    Visa adress ensam på en rad, så att den går att kopiera, och gå sedan igenom nasta_steg.
-    Bolaget nås först när användaren har lagt till anslutningen: du kan inte göra det själv.
+    Börja här när användaren vill ha ett nytt bolag. Skicka allt som användaren redan har
+    sagt, men gissa aldrig. Ställ sedan alla frågor i fragor i ett meddelande, numrerat och
+    med möjliga svar, så att användaren kan svara "1 kvartal, 2 nej". Säg vilka som är
+    frivilliga. Berätta också vad som är fel i fel. Prova igen med svaren.
+    Fråga aldrig efter ett personnummer och skicka aldrig ett: gör som senare säger.
+    När inga obligatoriska frågor är kvar: visa uppgifter som en tabell,
+    | Uppgift | Värde | Från | Kommer från |, med skal för det som följer av något annat, och
+    fråga om bolaget ska skapas.
     """
-    return await call_all_companies(ctx, "POST", "/bolag", json={"namn": namn}, call_id=anrop_id)
+    body = _company_body(namn, fran, uppgifter)
+    return await call_all_companies(ctx, "POST", "/bolag/prov", json=body)
+
+
+async def create_company_tool(
+    ctx: Context,
+    namn: new_company.Name,
+    anrop_id: CallId,
+    fran: new_company.Start = None,
+    uppgifter: new_company.Facts = None,
+) -> dict[str, Any]:
+    """Skapa ett nytt bolag med alla uppgifter, och med användaren som ansvarig.
+
+    Använd det först när användaren har sett uppgifterna från prova_nytt_bolag och sagt ja.
+    Skicka varje rad som visades, även det som följer av något annat. Utan uppgifter skapas
+    ett tomt bolag: gör det bara om användaren ber om det.
+    Får du inget svar: gör om anropet med samma anrop_id, så blir det inte två bolag.
+    Visa sedan frister som en tabell, och säg hur många som är försenade om det finns några:
+    de som redan är gjorda klarmarkeras i kalendern. Gå igenom nasta_steg och visa adress
+    ensam på en rad, så att den går att kopiera. Anslutningen kan bara användaren lägga till.
+    """
+    body = _company_body(namn, fran, uppgifter)
+    return await call_all_companies(ctx, "POST", "/bolag", json=body, call_id=anrop_id)
+
+
+def _company_body(
+    name: str, start: date | None, facts: list[new_company.GivenFact] | None
+) -> dict[str, Any]:
+    body = new_company.NewCompany(namn=name, fran=start, uppgifter=facts)
+    return body.model_dump(mode="json", by_alias=True)
