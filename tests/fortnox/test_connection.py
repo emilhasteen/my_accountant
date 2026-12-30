@@ -470,6 +470,12 @@ def test_the_link_asks_for_a_service_account_and_nothing_more(ctx: Ctx) -> None:
     assert state(ctx.ask()) != asked["state"][0]
 
 
+def app_log(caplog: pytest.LogCaptureFixture) -> str:
+    """The log without the line that the browser of the test writes about its own request."""
+    browser = f"HTTP Request: GET {Login.base_url}/fortnox/klar?"
+    return "\n".join(line for line in caplog.text.splitlines() if browser not in line)
+
+
 def test_nothing_secret_is_ever_shown_or_saved(ctx: Ctx, caplog: pytest.LogCaptureFixture) -> None:
     """Not in answers, pages, errors, the log or the database."""
     caplog.set_level(logging.DEBUG)
@@ -483,7 +489,7 @@ def test_nothing_secret_is_ever_shown_or_saved(ctx: Ctx, caplog: pytest.LogCaptu
     ctx.approve()
     ctx.show()
     ctx.tool("ta_bort_fortnoxkoppling")
-    everything = "\n".join([*ctx.seen, caplog.text, ctx.saved(), repr(ctx.fortnox)])
+    everything = "\n".join([*ctx.seen, app_log(caplog), ctx.saved(), repr(ctx.fortnox)])
     assert len(ctx.fake.secrets) > 4
     assert not [secret for secret in ctx.fake.secrets if secret in everything]
 
