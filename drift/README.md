@@ -159,6 +159,27 @@ Be sedan Claude skapa bolaget, med "Alla bolag" på i chatten. Svaret är en adr
 lägger till som en egen anslutning. Auth0:s gratisnivå tillåter 10 API:er. Varje bolag tar
 ett och "Alla bolag" ett.
 
+## 8. Fortnox
+
+Görs en gång. Appen läser bara i Fortnox, men Fortnox behörigheter ger alltid skrivrätt också.
+Spärren finns i appen, så nyckeln ska skyddas som ett lösenord.
+
+1. Skapa en integration i Fortnox utvecklarportal och slå på **servicekonto**.
+2. Ange omdirigeringsadressen `https://<adressen>/fortnox/klar`, tecken för tecken.
+3. Välj bara behörigheterna `bookkeeping`, `settings`, `connectfile` och
+   `companyinformation`.
+4. Lägg till integrationens Client ID och Client Secret i `.env` på servern, kör
+   `docker compose up -d` och spara den nya `.env` i lösenordshanteraren:
+
+```
+FORTNOX_CLIENT_ID=<Client ID>
+FORTNOX_CLIENT_SECRET=<Client Secret>
+```
+
+5. Koppla testbolaget AGABTEST först: be Claude koppla bolaget till Fortnox, öppna länken,
+   logga in som systemadministratör och bekräfta sedan i Claude. Bolaget behöver en licens för
+   integrationer i Fortnox.
+
 ## Uppdatera
 
 ```
@@ -196,6 +217,8 @@ Det kommandot raderar databasen. **Kör det aldrig på servern.**
   `./kopiera`. Behåll den gamla privata nyckeln i 30 dagar, för de äldre kopiorna.
 - **Nyckeln som skapar bolag:** välj Rotate Secret på appen i Auth0, byt
   `AUTH_ADMIN_CLIENT_SECRET` i `.env` och kör `docker compose up -d`.
+- **Fortnox:** skapa en ny Client Secret i utvecklarportalen, byt `FORTNOX_CLIENT_SECRET` i
+  `.env` och kör `docker compose up -d`. Bolagen behöver inte kopplas igen.
 - **Lagringen:** skapa en ny nyckel hos leverantören, byt i `.env`, kör `./kopiera` och ta
   sedan bort den gamla.
 - **Databasen:** kör `docker compose exec db psql -U postgres -d bok` och där

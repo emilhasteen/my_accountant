@@ -95,14 +95,16 @@ def create_app(settings: Settings, engine: Engine) -> FastAPI:
         routers.append(router)
         register(server)
 
-    # Not in the list of files, since it is not for one company.
-    from my_accountant.mcp import all_companies
+    # Not in the list of files, since they are not for one company.
+    from my_accountant.mcp import all_companies, fortnox_tools
 
     every = all_companies.create_server()
     for each in (server, every):
         _prepare(each, settings)
     app = api.create_app(settings, engine, routers)
+    app.state.base_url = settings.api_base_url
     app.include_router(all_companies.router)
+    app.include_router(fortnox_tools.page)
     api_lifespan = app.router.lifespan_context
 
     @asynccontextmanager
