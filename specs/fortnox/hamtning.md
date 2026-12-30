@@ -1,7 +1,7 @@
 ---
 id: fortnox/hamtning
 titel: Hämta ett bolags bokföring från Fortnox på begäran
-status: klar för bygg
+status: byggd
 beroenden: [fortnox/adapter, data/schema, mcp/lasverktyg, minne/foretagsprofil]
 äger:
   - src/my_accountant/fortnox/fetch.py
