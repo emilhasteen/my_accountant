@@ -1,7 +1,7 @@
 ---
 id: mcp/nytt-bolag-med-uppgifter
 titel: Skapa ett bolag med alla uppgifter i ett steg
-status: klar för bygg
+status: byggd
 beroenden: [mcp/nytt-bolag, minne/organisationsnummer]
 äger:
   - src/my_accountant/mcp/new_company.py

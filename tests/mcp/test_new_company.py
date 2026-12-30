@@ -384,7 +384,7 @@ def test_the_first_company_can_be_created_by_someone_without_any(ctx: Ctx) -> No
 def test_the_tool_changes_something_and_takes_no_tenant(ctx: Ctx) -> None:
     [tool] = [tool for tool in ctx.all.tools() if tool.name == "skapa_bolag"]
     assert tool.annotations is not None and tool.annotations.read_only_hint is False
-    assert set(tool.input_schema["properties"]) == {"namn", "anrop_id"}
+    assert set(tool.input_schema["properties"]) == {"namn", "fran", "uppgifter", "anrop_id"}
     of_a_company = Claude(ctx.server, ctx.existing("Bolaget A", ctx.emil), ctx.emil)
     assert "skapa_bolag" not in {tool.name for tool in of_a_company.tools()}
 

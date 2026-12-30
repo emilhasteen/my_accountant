@@ -116,9 +116,9 @@ _QUESTIONS = {
 }
 
 
-_NOT_VIA_CLAUDE = "NOT_VIA_CLAUDE"
+NOT_VIA_CLAUDE = "NOT_VIA_CLAUDE"
 _ENTERED = "inlagt"
-_HOW_TO_ENTER = (
+HOW_TO_ENTER = (
     "En enskild firmas nummer är ett personnummer och skrivs aldrig i chatten. Användaren "
     "lägger in det på servern med ./admin nummer. Inga frister behöver det."
 )
@@ -133,40 +133,43 @@ class FactError:
 class FactsRefused(ValueError):
     """Why the facts are refused, with the name of the fact that Claude knows."""
 
-    def __init__(self, code: str, problem: str, fact: Fact | None = None) -> None:
-        message = f"{fact}: {problem}" if fact else problem
-        super().__init__(message)
-        self.errors = (FactError(code, message),)
+    def __init__(self, *errors: FactError) -> None:
+        super().__init__(". ".join(error.message for error in errors))
+        self.errors = errors
+
+
+def refused(code: str, problem: str, fact: Fact | None = None) -> FactsRefused:
+    return FactsRefused(FactError(code, f"{fact}: {problem}" if fact else problem))
 
 
 @contextmanager
-def _refusals() -> Generator[None]:
+def refusals() -> Generator[None]:
     """Pass on what the profile refuses, by the name of the fact."""
     try:
         yield
     except ProfileError as err:
         fact = _BY_FIELD.get(err.field) if err.field else None
-        raise FactsRefused(err.code, str(err).removeprefix(f"{err.field}: "), fact) from None
+        raise refused(err.code, str(err).removeprefix(f"{err.field}: "), fact) from None
 
 
-def _read(fact: Fact, value: object) -> object:
+def read_value(fact: Fact, value: object) -> object:
     """The value for the profile, which checks the rest."""
     if fact in _LABELS:
         for code, label in _LABELS[fact].items():
             if value == label:
                 return code
         answers = ", ".join(_LABELS[fact].values())
-        raise FactsRefused(ProfileErrorCode.INVALID_VALUE, f"ska vara något av: {answers}", fact)
+        raise refused(ProfileErrorCode.INVALID_VALUE, f"ska vara något av: {answers}", fact)
     if fact == Fact.NORMAL_TURNOVER:
         try:
             return Money.parse(value if isinstance(value, str) else "")
         except ValueError:
             problem = "ska vara en text med kronor och decimalkomma, t.ex. 900 000,00"
-            raise FactsRefused(ProfileErrorCode.INVALID_VALUE, problem, fact) from None
+            raise refused(ProfileErrorCode.INVALID_VALUE, problem, fact) from None
     return value
 
 
-def _shown(fact: Fact, value: object) -> object:
+def shown_value(fact: Fact, value: object) -> object:
     if value is None:
         return None
     if fact in _LABELS:
@@ -179,22 +182,24 @@ def _shown(fact: Fact, value: object) -> object:
 Reason = Annotated[str, Field(pattern=r"\S", description="Varför, t.ex. Nytt bolag.")]
 
 
-class _Input(BaseModel):
+Value = Annotated[Any, WithJsonSchema({"type": ["string", "integer", "boolean", "null"]})]
+VALUE_HELP = (
+    "Ett av svaren i svar när uppgiften har sådana. Annars en månad som 1–12, true eller false, "
+    "eller en text. Belopp är en text med decimalkomma, t.ex. 900 000,00."
+)
+
+
+class FactInput(BaseModel):
     # An error must not repeat a personal number.
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
 
-class FactChange(_Input):
+class FactChange(FactInput):
     """Ett nytt värde för en uppgift."""
 
     fact: Fact = Field(alias="uppgift")
-    value: Annotated[Any, WithJsonSchema({"type": ["string", "integer", "boolean", "null"]})] = (
-        Field(
-            alias="varde",
-            description="Ett av svaren i svar när uppgiften har sådana. Annars en månad som 1–12, "
-            "true eller false, eller en text. Belopp är en text med decimalkomma, t.ex. "
-            "900 000,00. null tar bort bransch eller om_bolaget.",
-        )
+    value: Value = Field(
+        alias="varde", description=f"{VALUE_HELP} null tar bort bransch eller om_bolaget."
     )
     valid_from: date | None = Field(
         None,
@@ -204,7 +209,7 @@ class FactChange(_Input):
     )
 
 
-class ProposalBody(_Input):
+class ProposalBody(FactInput):
     changes: list[FactChange] = Field(alias="uppgifter", min_length=1)
     reason: Reason = Field(alias="anledning")
 
@@ -220,20 +225,20 @@ CurrentMember = Annotated[Member, Depends(current_member)]
 @router.get("")
 def show_facts(conn: Transaction) -> dict[str, Any]:
     profile = ProfileStore(conn).current()
-    answer = _facts(profile)
+    answer = shown_facts(profile)
     missing = [fact for fact in Fact if fact not in answer["uppgifter"]]
     form = profile.company_form if profile else None
-    return answer | {"saknas": [_question(fact, form) for fact in missing]}
+    return answer | {"saknas": [question(fact, form) for fact in missing]}
 
 
 @router.post("/forslag")
 def propose_facts(body: ProposalBody, conn: Transaction, member: CurrentMember) -> dict[str, Any]:
     changes = [
-        FieldChange(c.fact.field, _read(c.fact, c.value), c.valid_from) for c in body.changes
+        FieldChange(c.fact.field, read_value(c.fact, c.value), c.valid_from) for c in body.changes
     ]
     store = ProfileStore(conn)
     _refuse_personal_number(changes, store.current())
-    with _refusals():
+    with refusals():
         proposal = store.propose(changes, body.reason, member.subject)
     return {
         "forslag": str(proposal.id),
@@ -241,8 +246,8 @@ def propose_facts(body: ProposalBody, conn: Transaction, member: CurrentMember) 
         "andringar": [
             {
                 "uppgift": (fact := _BY_FIELD[change.field]),
-                "gammalt": _shown(fact, change.old),
-                "nytt": _shown(fact, change.new),
+                "gammalt": shown_value(fact, change.old),
+                "nytt": shown_value(fact, change.new),
                 "fran": change.valid_from,
             }
             for change in proposal.changes
@@ -252,8 +257,8 @@ def propose_facts(body: ProposalBody, conn: Transaction, member: CurrentMember) 
 
 @router.post("/forslag/{proposal_id:uuid}/godkannande")
 def approve_facts(proposal_id: UUID, conn: Transaction, member: CurrentMember) -> dict[str, Any]:
-    with _refusals():
-        return _facts(ProfileStore(conn).approve(proposal_id, member.subject))
+    with refusals():
+        return shown_facts(ProfileStore(conn).approve(proposal_id, member.subject))
 
 
 def _refuse_personal_number(changes: Sequence[FieldChange], profile: CompanyProfile | None) -> None:
@@ -261,10 +266,10 @@ def _refuse_personal_number(changes: Sequence[FieldChange], profile: CompanyProf
     new = {change.field: change.value for change in changes}
     form = profile.company_form if profile else new.get(Fact.COMPANY_FORM.field)
     if Fact.ORGANISATION_NUMBER.field in new and form == CompanyForm.EF:
-        raise FactsRefused(_NOT_VIA_CLAUDE, _HOW_TO_ENTER, Fact.ORGANISATION_NUMBER)
+        raise refused(NOT_VIA_CLAUDE, HOW_TO_ENTER, Fact.ORGANISATION_NUMBER)
 
 
-def _facts(profile: CompanyProfile | None) -> dict[str, Any]:
+def shown_facts(profile: CompanyProfile | None) -> dict[str, Any]:
     """Only what has a value, so that nothing looks like an answer that no one has given."""
     values = {fact: getattr(profile, fact.field) for fact in Fact} if profile else {}
     if profile and profile.company_form == CompanyForm.EF and profile.organisation_number:
@@ -274,7 +279,7 @@ def _facts(profile: CompanyProfile | None) -> dict[str, Any]:
         "uppgifter": {
             fact: _timeline(fact, value)
             if PROFILE_FIELDS[fact.field].changes_over_time
-            else _shown(fact, value)
+            else shown_value(fact, value)
             for fact, value in values.items()
             if value is not None
         },
@@ -282,12 +287,12 @@ def _facts(profile: CompanyProfile | None) -> dict[str, Any]:
 
 
 def _timeline(fact: Fact, values: Sequence[Dated[object]]) -> list[dict[str, object]]:
-    return [{"fran": dated.valid_from, "varde": _shown(fact, dated.value)} for dated in values]
+    return [{"fran": dated.valid_from, "varde": shown_value(fact, dated.value)} for dated in values]
 
 
-def _question(fact: Fact, form: CompanyForm | None) -> dict[str, object]:
+def question(fact: Fact, form: CompanyForm | None) -> dict[str, object]:
     kind = PROFILE_FIELDS[fact.field]
-    question: dict[str, object] = {
+    asked: dict[str, object] = {
         "uppgift": fact,
         "fraga": _QUESTIONS[fact],
         "obligatorisk": kind.mandatory,
@@ -295,8 +300,8 @@ def _question(fact: Fact, form: CompanyForm | None) -> dict[str, object]:
         "behover_startdatum": kind.changes_over_time,
     }
     if fact == Fact.ORGANISATION_NUMBER and form == CompanyForm.EF:
-        return question | {"fraga": None, "laggs_in": _HOW_TO_ENTER}
-    return question
+        return asked | {"fraga": None, "laggs_in": HOW_TO_ENTER}
+    return asked
 
 
 # --- Tools ---
