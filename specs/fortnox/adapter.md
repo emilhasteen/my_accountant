@@ -10,6 +10,7 @@ beroenden: [api/grund, mcp/server, minne/foretagsprofil, drift/server]
   - src/my_accountant/fortnox/ratelimit.py
   - src/my_accountant/fortnox/connection.py
   - src/my_accountant/mcp/fortnox_tools.py
+  - src/my_accountant/mcp/server.py
   - migrations/versions/*_fortnoxkoppling.py
   - drift/compose.yaml
   - drift/exempel.env
