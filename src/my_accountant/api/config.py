@@ -56,3 +56,11 @@ class CreationSettings:
         creators = (subject.strip() for subject in environ.get("FAR_SKAPA_BOLAG", "").split(","))
         names = ("AUTH_ISSUER", "AUTH_ADMIN_CLIENT_ID", "AUTH_ADMIN_CLIENT_SECRET")
         return cls(frozenset(filter(None, creators)), *(environ.get(n, "").strip() for n in names))
+
+
+def sync_database_url(environ: Mapping[str, str]) -> str:
+    """Where the fetch from Fortnox logs in, with the role ``sync``. Empty when it is not set.
+
+    Nothing else may use it, since it can change the copy. The API starts without it.
+    """
+    return environ.get("DATABASE_SYNC_URL", "").strip()

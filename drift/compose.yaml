@@ -43,6 +43,8 @@ services:
       FORTNOX_CLIENT_ID: ${FORTNOX_CLIENT_ID:-}
       FORTNOX_CLIENT_SECRET: ${FORTNOX_CLIENT_SECRET:-}
       DATABASE_URL: postgresql+psycopg://app_login:${DB_APP_PASSWORD:?}@db/bok
+      # Only for the fetch from Fortnox. The password is made by uppdatera.
+      DATABASE_SYNC_URL: ${DB_SYNC_PASSWORD:+postgresql+psycopg://sync_login:${DB_SYNC_PASSWORD}@db/bok}
     healthcheck:
       test: [CMD, python, -c, "import urllib.request as r; r.urlopen('http://localhost:8000/halsa', timeout=5)"]
       interval: 10s

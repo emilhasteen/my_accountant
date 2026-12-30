@@ -179,6 +179,12 @@ FORTNOX_CLIENT_SECRET=<Client Secret>
 5. Koppla testbolaget AGABTEST först: be Claude koppla bolaget till Fortnox, öppna länken,
    logga in som systemadministratör och bekräfta sedan i Claude. Bolaget behöver en licens för
    integrationer i Fortnox.
+6. Be Claude hämta bokföringen från Fortnox. Det sker bara när du ber om det. Koppla riktiga
+   bolag först när kopian av AGABTEST stämmer med en SIE-fil som du själv har tagit ut.
+
+Hämtningen har en egen inloggning i databasen, `sync_login`. `drift/uppdatera` skapar den och
+dess lösenord, `DB_SYNC_PASSWORD`, om det saknas i `.env`. Spara då den nya `.env` i
+lösenordshanteraren.
 
 ## Uppdatera
 
@@ -223,7 +229,8 @@ Det kommandot raderar databasen. **Kör det aldrig på servern.**
   sedan bort den gamla.
 - **Databasen:** kör `docker compose exec db psql -U postgres -d bok` och där
   `\password app_login` (eller `owner`, `postgres`). Byt samma värde i `.env` och kör
-  `docker compose up -d`.
+  `docker compose up -d`. För `sync_login` räcker det att byta `DB_SYNC_PASSWORD` i `.env` och
+  köra `drift/uppdatera`.
 
 ## Byt leverantör
 

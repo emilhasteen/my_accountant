@@ -4,11 +4,27 @@
 # is migrated.
 source "$(dirname "$0")/gemensamt.sh"
 
+# The login of the fetch from Fortnox came later than the others, so a server that is already
+# running gets it here.
+if [ -z "$(setting DB_SYNC_PASSWORD)" ]; then
+    [ -z "$(tail -c 1 .env)" ] || echo >>.env
+    printf 'DB_SYNC_PASSWORD=%s\n' "$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')" >>.env
+    echo "Ett nytt lösenord, DB_SYNC_PASSWORD, finns i .env. Spara filen i lösenordshanteraren."
+fi
+
 project=${COMPOSE_PROJECT_NAME:-bok}
 docker compose pull --quiet db webb
 BILD=ny docker compose build app
 docker compose up -d --wait db
 BILD=ny docker compose run --rm -T admin alembic upgrade head
+# The password goes by the environment, so that it is in no list of processes.
+DB_SYNC_PASSWORD=$(setting DB_SYNC_PASSWORD) \
+    docker compose exec -T -e DB_SYNC_PASSWORD db psql -v ON_ERROR_STOP=1 -q -U postgres -d bok <<'SQL'
+\getenv sync_password DB_SYNC_PASSWORD
+SELECT 'CREATE ROLE sync_login LOGIN IN ROLE sync'
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'sync_login') \gexec
+ALTER ROLE sync_login PASSWORD :'sync_password';
+SQL
 docker tag "$project-app:ny" "$project-app:nu"
 docker compose up -d --wait --no-build
 # The version before the last one, which nothing uses any more.
