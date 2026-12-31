@@ -15,8 +15,8 @@ ensam: false
 ## Mål
 
 Nytt underlag i inkorgen → extraktion i karantän → kontering → kärnan validerar
-(med strukturerade fel tillbaka, högst några varv) → förslag → Emils godkännande
-→ kön för SIE-export. Klar när evals visar mätt träffsäkerhet och grafen körts i skuggläge en
+(med strukturerade fel tillbaka, högst några varv) → förslag med konteringen i chatten →
+Emils godkännande → kön för SIE-export. Emil läser själv in filen i Fortnox (ADR 0020). Klar när evals visar mätt träffsäkerhet och grafen körts i skuggläge en
 månad.
 
 ## Checklista

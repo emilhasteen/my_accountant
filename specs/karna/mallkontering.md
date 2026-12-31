@@ -35,7 +35,7 @@ indata ger alltid samma rader, på öret.
   - Används en fastighet i rörelsen både för rörelsen och privat dras momsen av i
     proportion till användningen (13 kap. 13 och 14 §§).
 - Oåterkalleligt: inget. Resultatet är ett utkast som `karna/verifikation` validerar.
-  Det blir bokföring först när det är godkänt och bokfört i Fortnox.
+  Det blir bokföring först när det är godkänt och Emil har läst in SIE-filen i Fortnox.
 - Test: scenarierna plus egenskapstester (Hypothesis): radernas summa är exakt
   underlagets belopp, avdragen moms är aldrig större än underlagets moms, och en
   kreditfaktura ger samma rader som fakturan med debet och kredit omkastade.
