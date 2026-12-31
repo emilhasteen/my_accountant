@@ -1,7 +1,7 @@
 ---
 id: karna/konteringstabell
 titel: Konteringen som en tabell att visa i chatten
-status: klar för bygg
+status: byggd
 beroenden: [karna/verifikation, karna/konton, karna/pengar]
 äger:
   - src/my_accountant/ledger/posting_table.py
