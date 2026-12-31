@@ -1,7 +1,7 @@
 ---
 id: mcp/bolagskod
 titel: Välj bolag i chatten, med en kod som krävs i varje anrop
-status: klar för bygg
+status: byggd
 beroenden: [mcp/server, mcp/kalender-alla, mcp/nytt-bolag-med-uppgifter, api/grund]
 äger:
   - src/my_accountant/mcp/company_key.py
