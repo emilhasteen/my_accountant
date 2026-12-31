@@ -2,7 +2,7 @@
 id: fortnox/sie-export
 titel: Exportera godkända verifikationer som SIE-fil
 status: klar för bygg
-beroenden: [data/schema, api/grund, api/webbinloggning, minne/foretagsprofil, mcp/server, fortnox/hamtning]
+beroenden: [data/schema, api/grund, api/webbinloggning, minne/foretagsprofil, mcp/server, fortnox/hamtning, karna/konteringstabell]
 äger:
   - src/my_accountant/fortnox/sie_export.py
   - src/my_accountant/fortnox/fetch.py
@@ -12,6 +12,7 @@ beroenden: [data/schema, api/grund, api/webbinloggning, minne/foretagsprofil, mc
 kontext:
   - docs/adr/0018-appen-skriver-aldrig-till-fortnox.md
   - docs/adr/0015-appen-ar-aldrig-master.md
+  - docs/adr/0020-filen-och-konteringen-ar-allt-appen-lamnar.md
   - specs/data/schema.md
 ensam: true
 ---
@@ -20,8 +21,9 @@ ensam: true
 
 ## Mål
 
-Emil ber Claude om en SIE-fil med de godkända verifikationer som väntar i kön, och läser
-själv in den i Fortnox. Appen skriver aldrig till Fortnox (ADR 0018). När hämtningen
+Emil ber Claude om en SIE-fil med de godkända verifikationer som väntar i kön. Han får
+filen och ser konteringen i chatten, och läser själv in filen i Fortnox. Appen skriver
+aldrig till Fortnox (ADR 0018 och 0020). När hämtningen
 hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 
 ## Checklista
@@ -34,7 +36,7 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
   och när).
 - Oåterkalleligt: inget i appen. Inläsningen i Fortnox gör Emil.
 - Test: filen läses tillbaka av en oberoende SIE-läsare och ger samma verifikationer på
-  öret. Egenskapstest: slumpade verifikationer balanserar i filen. Slutprov: Emil läser in
+  öret, och samma rader som konteringen i svaret. Egenskapstest: slumpade verifikationer balanserar i filen. Slutprov: Emil läser in
   en fil i ett testbolag i Fortnox.
 - Hänger ihop med: ärenden (ett ärende om bokföringen är klart först när verifikationen
   finns i Fortnox), läsverktygen (`pa_vag_till_fortnox`) och underlagen
@@ -70,7 +72,11 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
 - Finns samma referens två gånger i Fortnox får Emil veta det. Appen rättar inget.
 - Appen räknar inte med att Fortnox stoppar något eller förklarar vad som är fel. Låsta
   perioder, balans och konton kontrolleras därför innan filen skapas.
-- Svaret räknar upp verifikationerna, summan och de underlag Emil ska bifoga i Fortnox.
+- Svaret har konteringen för varje verifikation i filen, som Claude visar som en tabell:
+  bokföringsdag, texten med referensen, och för varje rad konto, kontonamn, debet och
+  kredit, med summan sist. `karna/konteringstabell` tar fram den ur samma verifikationer
+  som filen, så att de aldrig skiljer sig åt. Kontonamnen kommer ur kopian; saknas ett namn sägs det.
+- Svaret säger också vilka underlag Emil ska bifoga i Fortnox.
 
 ## Utanför
 

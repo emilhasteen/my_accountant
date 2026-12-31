@@ -7,6 +7,13 @@ Egenskap: Godkända verifikationer lämnar appen som en SIE-fil
     Så innehåller filen båda verifikationerna på öret
     Och är de inte bokförda i kopian
 
+  # ADR 0020
+  Scenario: Konteringen visas i chatten
+    Givet två godkända verifikationer i kön
+    När Emil exporterar en SIE-fil
+    Så visar svaret konto, kontonamn, debet och kredit för varje rad i båda verifikationerna
+    Och är raderna och summorna desamma som i filen
+
   # ADR 0018
   Scenario: Exporten anropar aldrig Fortnox
     Givet en godkänd verifikation i kön

@@ -1,6 +1,6 @@
 ---
 id: data/schema
-titel: Postgres med RLS, kopia av Fortnox och kö dit
+titel: Postgres med RLS, kopia av Fortnox och kö för SIE-export
 status: byggd
 beroenden: [karna/rattelse, karna/perioder]
 äger:
@@ -22,7 +22,8 @@ ensam: true
 
 ## Mål
 
-En kopia av bokföringen i Fortnox och en kö med godkända verifikationer på väg dit.
+En kopia av bokföringen i Fortnox och en kö med godkända verifikationer som
+väntar på SIE-export. Inget skickas från kön till Fortnox (ADR 0018).
 Fortnox är master: bara hämtningen skriver i kopian, och den kan alltid byggas om.
 Varje tabell har `tenant_id` och RLS-policy.
 

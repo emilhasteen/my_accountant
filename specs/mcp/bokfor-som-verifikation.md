@@ -19,7 +19,8 @@ ensam: false
 Emil säger "bokför det här kvittot som verifikation A123". Verktyget kopierar
 konton, momskoder och kostnadsställe från referensverifikationen och tar belopp,
 datum och leverantör från det nya underlaget. Kärnan flaggar det som inte
-stämmer. Resultatet är ett förslag, inte en bokföring.
+stämmer. Resultatet är ett förslag med konteringen i chatten, inte en
+bokföring. Det godkända blir en SIE-fil som Emil läser in (ADR 0020).
 
 ## Checklista
 

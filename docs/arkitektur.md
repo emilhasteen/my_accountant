@@ -28,7 +28,9 @@ agentgraferna (arbete) eller direkt till kärnan (frågor). Fortnox är master
 ([ADR 0009](adr/0009-fortnox-ar-master.md)): hämtningen sparar en kopia i databasen,
 och appen skriver aldrig till Fortnox
 ([ADR 0018](adr/0018-appen-skriver-aldrig-till-fortnox.md)). En verifikation som kärnan har
-validerat och Emil godkänt köas och exporteras som SIE-fil, som Emil läser in i Fortnox.
+validerat och Emil godkänt köas och exporteras som SIE-fil. Konteringen visas i chatten, och
+Emil läser själv in filen i Fortnox
+([ADR 0020](adr/0020-filen-och-konteringen-ar-allt-appen-lamnar.md)).
 Appen är aldrig master för räkenskaperna: underlag som bokföringen kräver ska finnas i
 Fortnox ([ADR 0015](adr/0015-appen-ar-aldrig-master.md)).
 
