@@ -55,6 +55,7 @@ from my_accountant.memory.reconciliations import (
     AccountReconciliation,
     Explanation,
     Missing,
+    OpeningSource,
     ReconciliationRefused,
     ReconciliationStore,
     RefusalCode,
@@ -89,6 +90,11 @@ _SOURCES = {
     Source.BANK: "kontoutdrag från banken",
     Source.BOOK: "huvudbok",
     Source.SUBLEDGER: "reskontra",
+}
+
+_OPENINGS = {
+    OpeningSource.PREVIOUS_YEAR: "saknas i Fortnox, räknad från förra årets bokföring",
+    OpeningSource.FIRST_YEAR: "saknas i Fortnox, räknad från noll i det första året där",
 }
 
 # --- Refusals ---
@@ -534,6 +540,11 @@ class CompanyReconciliations:
                 shown |= _shown_balances(
                     subledger.subledger_balance, subledger.book_balance, subledger.difference
                 )
+        if source := row.book_source:
+            fetched_at = source.fetched_at.astimezone(_SWEDEN)
+            shown["bokforingen_hamtad"] = fetched_at.isoformat(timespec="seconds")
+            if source.opening in _OPENINGS:
+                shown["ingaende_balans"] = _OPENINGS[source.opening]
         if row.explanation:
             shown["forklaring"] = self._shown_explanation(row.explanation)
         if row.approval:
@@ -807,6 +818,8 @@ async def add_statement_tool(
 ) -> dict[str, Any]:
     """Läs in ett kontoutdrag från banken, eller huvudboken för ett konto från Fortnox.
 
+    Huvudboken behövs bara för dagar som inte är hämtade från Fortnox. ALREADY_FETCHED
+    betyder att bokföringen redan finns: behövs nyare siffror, fråga om du ska hämta igen.
     konto är alltid kontot i bokföringen. Användaren lägger filen i chatten och du läser den.
     Skicka varje rad som den står, i filens ordning, och saldot på raden när det finns.
     fran och till är dagarna som filen omfattar. Högst 500 rader: dela ett längre utdrag på
@@ -868,14 +881,18 @@ async def show_tool(
     Visa svaret som en tabell och inget mer:
     | Konto | Banken/reskontran | Bokföringen | Avvikelse | Status |
     Räkna inget själv. Visa aldrig kod, men behåll den: forklara_avvikelse och
-    godkann_avstamning behöver den. Säg vad som saknas och be om de filerna. Reskontran och
-    kontoutdraget kommer från banken och Fortnox, och huvudboken från Fortnox. När
-    saldot_hoppar börjar ett utdrag inte där det förra slutade.
+    godkann_avstamning behöver den. Säg vad som saknas. Kontoutdraget är en fil från banken
+    och reskontran en fil från Fortnox: be om dem. Saknas huvudboken: föreslå att hämta
+    bokföringen (hamta_fran_fortnox), och be om den som fil bara om bolaget inte är kopplat
+    till Fortnox. När saldot_hoppar börjar ett utdrag inte där det förra slutade.
+
+    Säg när bokföringen är hämtad (bokforingen_hamtad). Det som bokförts senare är inte med.
+    Säg också vad som står i ingaende_balans när det finns.
 
     Avviker något: visa kontot igen med konto, så kommer raderna som bara finns på ena
     sidan. Föreslå vad det kan bero på, och ett ärende om det behöver utredas (lagg_in_text
-    och dela_upp). Användaren rättar i Fortnox, som du aldrig kan ändra, och läser sedan in
-    kontots huvudbok igen.
+    och dela_upp). Användaren rättar i Fortnox, som du aldrig kan ändra, och ber
+    dig sedan hämta bokföringen igen.
     """
     params: dict[str, str | int | list[str]] = {}
     if period:

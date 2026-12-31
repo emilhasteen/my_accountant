@@ -42,7 +42,8 @@ inte visas raderna som skiljer, och Emil förklarar eller gör ett ärende av de
   `leverantörsreskontra`. Claude frågar vilka konton som gäller och antar inget. Vanliga
   konton är 1930, 1940, 1510 och 2440, men bolagets egna gäller.
 - `lagg_in_kontoutdrag(konto, kalla, fran, till, ingaende, utgaende, rader, valuta, filnamn)`:
-  `kalla` är `bank` eller `bokföring` (huvudboken för kontot). Annan valuta än SEK avvisas
+  `kalla` är `bank` eller `bokföring` (huvudboken för kontot, som bara behövs när den inte är
+  hämtad från Fortnox, se `minne/avstamning-ur-kopian`). Annan valuta än SEK avvisas
   (`FOREIGN_CURRENCY`).
 - `lagg_in_reskontra(typ, per_datum, summa, rader, filnamn)`.
 - `visa_avstamning(period?)`: en rad per konto med bankens eller reskontrans saldo,
@@ -78,8 +79,8 @@ inte visas raderna som skiljer, och Emil förklarar eller gör ett ärende av de
 
 - Claude föreslår ett ärende för en avvikelse som behöver utredas, och skapar det med
   verktygen i `mcp/arenden` när Emil säger ja. Ärendet anges sedan i `forklara_avvikelse`.
-- Appen skriver aldrig till Fortnox. Emil rättar en avvikelse där, och läser sedan in kontots
-  huvudbok igen.
+- Appen skriver aldrig till Fortnox. Emil rättar en avvikelse där, och ber sedan Claude
+  hämta bokföringen igen, eller läser in kontots huvudbok om bolaget inte är kopplat.
 
 ## Utanför
 
