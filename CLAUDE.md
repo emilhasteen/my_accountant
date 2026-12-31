@@ -74,7 +74,7 @@ uv run pytest -q                  # bara testerna
   lägger till en idé per rad utan att starta något. `/bygg förfina <nod>|alla`.
 - `/stada` letar efter motsägelser mellan kontextfiler och föreslår rättelser.
 - `/arenden`, `/arende <nummer>` och `/bolag [namn]` visar ärenden och väljer bolag,
-  `/kalender [alla]` och `/klar <nummer>` visar och klarmarkerar frister, allt via
+  `/kalender [lista] [alla]` och `/klar <nummer>` visar och klarmarkerar frister, allt via
   Agabdoc MCP. Emil har kopior på sitt Claude-konto: ändras en fil här sparas kopian om.
 
 ## Storleksbudget
