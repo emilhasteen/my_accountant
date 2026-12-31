@@ -37,7 +37,8 @@ Den här filen är ett index. Läs bara de filer som din uppgift behöver.
    chatten (ADR 0018, 0020).
    Inget i appen är master för räkenskaperna (ADR 0015). Rättelse sker med en ny
    verifikation (BFL 5 kap. 5 §).
-6. **Tenant kommer från sessionen**, aldrig från en parameter som en LLM fyller i.
+6. **Servern avgör tenant**, ur adressen eller bolagskoden (ADR 0021). En LLM fyller aldrig
+   i ett tenant-id, och ett bolags namn bara när chatten väljer bolag.
 7. **Steg som blir bokföring** (export till SIE) ligger sist i varje flöde, bakom ett
    aktivt godkännande.
 8. **Ändra bara det din nod äger.** Filerna står under `äger` i nodens spec.

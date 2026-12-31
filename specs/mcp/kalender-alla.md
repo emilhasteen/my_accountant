@@ -61,6 +61,8 @@ chatt. Listan visar bara kalendern. Bokföring, ärenden och företagsprofiler g
   varför. Varje bolag skrivs i sin egen `tenant_session`, svaret anger bolag
   för varje ändrad rad, och samma `anrop_id` kan skickas igen om något avbröts.
 - Inget verktyg tar tenant-id.
+- `mcp/bolagskod` lägger till bolagens egna verktyg på samma adress, bakom en bolagskod
+  (ADR 0021).
 
 ### Tillsammans med ett bolags anslutning
 
