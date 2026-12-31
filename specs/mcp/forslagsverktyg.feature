@@ -18,3 +18,14 @@ Egenskap: Inget bokförs utan godkännande
     Givet ett förslag som Emil godkänner
     När det sparas
     Så finns modell, promptversion, indata-hash, verktygsanrop och godkännare
+
+  Scenario: Ett godkännande ångras före exporten
+    Givet ett godkänt förslag som inte har exporterats
+    När Emil ångrar godkännandet
+    Så följer verifikationen inte med i nästa export
+    Och det syns vem som ångrade och när
+
+  Scenario: Ett exporterat förslag kan inte ångras
+    Givet ett godkänt förslag som har exporterats
+    När Emil ångrar godkännandet
+    Så nekas det och svaret säger att verifikationen redan är exporterad

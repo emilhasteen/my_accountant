@@ -33,7 +33,8 @@ som chattens bolagskod pekar ut (ADR 0021).
 - Test: ett förslag utan godkännande når aldrig kön, och det som köas är exakt den kontering
   som Emil såg.
 
-## Öppna frågor
+## Gränssnitt
 
-1. Ska ett godkännande kunna ångras innan verifikationen har exporterats? A) ja
-   (rekommenderas), B) nej.
+- Ett godkännande kan ångras tills verifikationen har exporterats. Den lämnar då kön utan
+  att raden tas bort, och vem som ångrade och när sparas. Efter exporten nekas det, och
+  svaret säger varför.
