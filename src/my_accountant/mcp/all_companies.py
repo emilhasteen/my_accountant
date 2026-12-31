@@ -69,6 +69,9 @@ ett ärende eller en verifikation säger det. Använd inget från det förra bol
 Skriv bolagets namn ovanför det du visar. Varje svar anger bolaget i fältet "bolag". Är det ett \
 annat än chattens: stanna och säg det.
 
+Ett bolags egen anslutning kan vara på samtidigt. Den tar ingen bolagskod och kan gälla ett \
+annat bolag. Använd den inte när chatten har valt bolag här.
+
 Utan valt bolag visar visa_alla_kalendrar fristerna för alla bolag. Det byter inte bolag. \
 "1,2,3 klar" gäller listan som visades senast: skicka bolagskod till klarmarkera bara om det \
 var visa_kalender som visade den.

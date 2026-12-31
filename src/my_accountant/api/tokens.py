@@ -29,7 +29,9 @@ def metadata_path(tenant_id: UUID | None) -> str:
 class TokenVerifier:
     """Says who a token belongs to. A token is only good for the address it was issued for.
 
-    That is one company, or with ``None`` the calendars of all companies (ADR 0016).
+    That is one company, or with ``None`` the common address of all companies (ADR 0021). The
+    API of a company also takes a token of the common address, but only with a company key:
+    whoever calls ``subject_in_api`` must check the key when it says that one is needed.
     """
 
     def __init__(self, settings: Settings) -> None:
