@@ -25,10 +25,11 @@ from mcp.types import Tool
 from pytest_bdd import given, parsers, scenarios, then, when
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
-from test_all_companies import START, ClaudeForAll, Company, LoginForAll
+from test_all_companies import START, ClaudeForAll, Company, LoginForAll, approve, reconciles
 
 from my_accountant.api import members
 from my_accountant.api.access import Role
+from my_accountant.mcp import calendar_tools
 
 scenarios("mcp/bolagskod.feature")
 
@@ -48,6 +49,8 @@ class Ctx:
     server: Server
     emil: str
     auditor: str
+    chats: list[ClaudeForAll] = field(default_factory=lambda: [])
+    """Kept, since a chat makes its call ids from its own ``id``, which Python reuses."""
     companies: dict[str, UUID] = field(default_factory=lambda: {})
     keys: dict[str, str] = field(default_factory=lambda: {})
     """The key of each chat, by the name of its company."""
@@ -58,7 +61,9 @@ class Ctx:
     before: list[str] = field(default_factory=lambda: [])
 
     def chat(self, subject: str = "") -> ClaudeForAll:
-        return ClaudeForAll(self.server, UUID(int=0), subject or self.emil)
+        chat = ClaudeForAll(self.server, UUID(int=0), subject or self.emil)
+        self.chats.append(chat)
+        return chat
 
     def company(self, name: str, role: Role | None = Role.MANAGER) -> UUID:
         tenant = self.server.db.new_tenant()
@@ -144,7 +149,9 @@ def _(ctx: Ctx) -> None:
         chat = ctx.own(name).claude
         said = f"Kvitto saknas i {name}"
         text_id = chat.change("lagg_in_text", text=said)["text_id"]
-        chat.change("dela_upp", text_id=text_id, arenden=[{"titel": said, "kalltext": said}])
+        chat.change(
+            "dela_upp", text_id=text_id, arenden=[{"titel": said, "kallstycken": [{"fran": said}]}]
+        )
 
 
 @given(parsers.parse('att "{name}" är valt'))
@@ -280,7 +287,7 @@ def _(ctx: Ctx) -> None:
 
 @then(parsers.parse('visas bara ärendet i "{name}"'))
 def _(ctx: Ctx, name: str) -> None:
-    [found] = ctx.answers[0]["arenden"]
+    [found] = ctx.answers[0]["traffar"]
     assert found["titel"] == f"Kvitto saknas i {name}"
 
 
@@ -513,6 +520,27 @@ def test_a_row_is_marked_as_in_the_company_only_with_the_key(ctx: Ctx) -> None:
     assert with_key["bolag"] == BYGG and "bolag" not in with_key["andrade"][0]
     without = ctx.chat().change("klarmarkera", rader=code, klar=False)
     assert "bolag" not in without and without["andrade"][0]["bolag"] == BYGG
+
+
+def test_an_approved_reconciliation_is_not_undone_with_the_key_either(ctx: Ctx) -> None:
+    """The same refusal as in the company's own calendar, and not that of all companies."""
+    at = datetime(2027, 2, 10, 12, tzinfo=UTC)
+    overrides = ctx.server.app.dependency_overrides
+    overrides[calendar_tools.now] = lambda: at
+    try:
+        own, key = ctx.own(BYGG), ctx.choose(BYGG)
+        own.onboard()
+        reconciles(own)
+        approve(own)
+        rows = own.rows(fran=START, till="2027-06-30")
+        [row] = [r for r in rows if r["aktivitet"] == "avstämning" and r["status"] == "klar"]
+        problem = ctx.refused(
+            lambda: ctx.chat().change("klarmarkera", rader=[row["kod"]], klar=False, bolagskod=key)
+        )
+        assert [error["code"] for error in problem["errors"]] == ["RECONCILED"]
+        assert "valj_bolag" not in problem["detail"]
+    finally:
+        del overrides[calendar_tools.now]
 
 
 def test_the_database_shows_a_user_only_their_own_keys(ctx: Ctx) -> None:
