@@ -77,5 +77,6 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 | organisationsnummer | `org_number` | valideras med python-stdnum |
 | personnummer | `personal_number` | |
 | tenant | `tenant` | ett bokföringsskyldigt subjekt |
+| bolagskod | `CompanyKey` | pekar ut bolaget som en chatt har valt, ger ingen behörighet |
 | medlem | `Member` | en användare med en roll hos en tenant |
 | ansvarig, läsare | `Role.MANAGER`, `Role.READER` | får skriva och godkänna, respektive bara läsa |

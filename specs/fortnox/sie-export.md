@@ -48,7 +48,8 @@ hittar verifikationen i Fortnox får den sitt nummer och lämnar kön.
   debet som positivt och kredit som negativt belopp, konton deklarerade med `#KONTO`.
 - Ett tecken som inte finns i CP437 stoppar aldrig exporten tyst: svaret säger vad som har
   bytts ut och i vilken verifikation.
-- En fil gäller ett bolag och ett räkenskapsår.
+- En fil gäller ett bolag och ett räkenskapsår. Bolagets namn står i filnamnet och överst i
+  svaret (ADR 0021).
 - Verifikationerna får serien `A` och inget nummer. Fortnox sätter numret.
 - Räkenskapsår och låsta perioder kommer ur kopian. Har inget hämtats blir felet
   `NOT_FETCHED`. Exporten hämtar aldrig själv från Fortnox. Svaret säger när kopian

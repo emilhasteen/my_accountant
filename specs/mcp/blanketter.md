@@ -2,7 +2,7 @@
 id: mcp/blanketter
 titel: Fråga om fält och fyll i blanketter via Claude
 status: klar för bygg
-beroenden: [karna/blanketter, data/blankettarkiv, mcp/lasverktyg, mcp/arenden, minne/foretagsprofil, karna/kalender]
+beroenden: [karna/blanketter, data/blankettarkiv, mcp/lasverktyg, mcp/bolagskod, mcp/arenden, minne/foretagsprofil, karna/kalender]
 äger:
   - src/my_accountant/mcp/form_tools.py
   - migrations/versions/*_blanketter.py

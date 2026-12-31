@@ -2,7 +2,7 @@
 id: mcp/forslagsverktyg
 titel: MCP-verktyg för förslag och godkännande
 status: utkast
-beroenden: [mcp/lasverktyg, data/schema, karna/konteringstabell]
+beroenden: [mcp/lasverktyg, mcp/bolagskod, data/schema, karna/konteringstabell]
 äger:
   - src/my_accountant/mcp/proposal_tools.py
   - migrations/versions/*_forslag.py
@@ -21,6 +21,8 @@ ensam: true
 Agenten skapar förslag med underlag, regelhänvisning och konfidens. Hela konteringen visas
 i chatten som en tabell (`karna/konteringstabell`), och Emil godkänner med ett ord. Först då köas
 verifikationen för export som SIE-fil (`fortnox/sie-export`). Inget skrivs till Fortnox.
+Bolagets namn står överst i det som Emil godkänner, och godkännandet gäller bara det bolag
+som chattens bolagskod pekar ut (ADR 0021).
 
 ## Checklista
 

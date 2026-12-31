@@ -65,15 +65,3 @@ Egenskap: Frister för alla bolag visas i en lista
     Givet koden för en aktivitet i tenant C, där Emil inte har någon roll
     När den markeras som klar
     Så säger svaret att koden inte finns, utan att nämna tenant C
-
-  Scenario: Bara kalendern nås i de bolag som finns
-    Givet en inloggning för alla bolag
-    När verktygen listas
-    Så finns "visa_alla_kalendrar" och "klarmarkera"
-    Och inget verktyg läser eller ändrar något annat än kalendern i ett befintligt bolag
-
-  Scenario: Alla bolag och ett bolags bokföring i samma chatt
-    Givet instruktionerna från tenant A:s anslutning och från anslutningen för alla bolag
-    När de läses
-    Så säger de att båda kan vara på samtidigt
-    Och att bokföring och ärenden bara gäller tenant A

@@ -41,7 +41,8 @@ Fortnox ([ADR 0015](adr/0015-appen-ar-aldrig-master.md)).
 - Kärnan underkänner med strukturerade fel ("obalans 12,50 kr"), och agenten försöker igen.
 - Karantän för underlag: extraktion i en LLM utan verktyg som bara returnerar
   schemavaliderad data, så att text på en faktura aldrig styr agenten.
-- Verktygen tar inget tenant-id. Sessionen bestämmer tenant.
+- Verktygen tar inget tenant-id. Servern bestämmer tenant ur adressen eller bolagskoden
+  ([ADR 0021](adr/0021-en-anslutning-bolaget-valjs-i-chatten.md)).
 - Checkpoint efter varje nod, så att en graf kan vänta i dagar på godkännande.
 - Inlärning genom förslag: mönster blir ändringar i företagsprofilen som Emil godkänner.
 - Varje förslag bär källdokument, regelhänvisning, liknande verifikationer och konfidens.
