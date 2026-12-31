@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated, Any
 from uuid import UUID
@@ -29,6 +30,10 @@ from my_accountant.db.session import tenant_session
 CONNECTIONS = 15
 """Requests that use the database at the same time. The rest wait without holding a
 thread, so copies of a slow request cannot keep it from finishing."""
+
+
+KEY_HEADER = "Company-Key"
+"""Which company a chat has chosen (ADR 0021)."""
 
 
 class Role(StrEnum):
@@ -121,24 +126,31 @@ class _TenantRoute(APIRoute):
             access: Access = request.app.state.access
             tenant_id: UUID = request.path_params["tenant_id"]
             authorization = request.headers.get("Authorization")
-            subject = await run_in_threadpool(access.tokens.subject, authorization, tenant_id)
+            subject, needs_key = await run_in_threadpool(
+                access.tokens.subject_in_api, authorization, tenant_id
+            )
             body = await request.body()
             async with access.slots:
                 try:
                     async with contextmanager_in_threadpool(
                         tenant_session(access.engine, tenant_id)
                     ) as conn:
-                        response = await answer(request, conn, subject, body)
+                        response = await answer(request, conn, subject, needs_key, body)
                         if response.status_code >= 400:
                             raise _Undo(response)
                 except _Undo as undo:
                     return undo.response
             return response
 
-        async def answer(request: Request, conn: Connection, subject: str, body: bytes) -> Response:
+        async def answer(
+            request: Request, conn: Connection, subject: str, needs_key: bool, body: bytes
+        ) -> Response:
             issuer = request.app.state.access.tokens.issuer
             tenant_id: UUID = request.path_params["tenant_id"]
             member = await run_in_threadpool(_member, conn, tenant_id, issuer, subject)
+            if needs_key:
+                key = request.headers.get(KEY_HEADER)
+                await run_in_threadpool(_require_key, conn, member, issuer, key)
             request.state.member = member
             request.state.connection = conn
             if request.method not in idempotency.WRITING:
@@ -176,3 +188,41 @@ def _member(conn: Connection, tenant_id: UUID, issuer: str, subject: str) -> Mem
             f"du har ingen roll i bolaget; ditt id hos inloggningstjänsten är {subject}",
         )
     return Member(tenant_id, found[0]["name"], subject, Role(found[0]["role"]))
+
+
+def unknown_key() -> ApiError:
+    """The same whether the key is made up, someone else's or for another company."""
+    return ApiError(
+        403,
+        "UNKNOWN_COMPANY_KEY",
+        "bolagskoden gäller inte. Fråga användaren vilket bolag chatten gäller och välj det med"
+        " valj_bolag",
+    )
+
+
+def _require_key(conn: Connection, member: Member, issuer: str, key: str | None) -> None:
+    """Refuse a key that the user did not get for the company of the transaction."""
+    if not key:
+        raise ApiError(
+            403, "COMPANY_KEY_MISSING", "bolagskod saknas. Välj först bolag med valj_bolag"
+        )
+    found = query_all(
+        conn,
+        text(
+            "SELECT expires_at FROM company_keys WHERE tenant_id = :tenant_id"
+            " AND issuer = :issuer AND subject = :subject AND key = :key"
+        ),
+        tenant_id=member.tenant_id,
+        issuer=issuer,
+        subject=member.subject,
+        key=key,
+    )
+    if not found:
+        raise unknown_key()
+    if found[0]["expires_at"] <= datetime.now(UTC):
+        raise ApiError(
+            403,
+            "COMPANY_KEY_EXPIRED",
+            f"bolagskoden för {member.tenant_name} har gått ut. Fråga användaren om chatten"
+            " fortfarande gäller det bolaget och välj det igen med valj_bolag",
+        )

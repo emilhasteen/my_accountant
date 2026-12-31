@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from threading import Lock
 from time import monotonic
+from typing import Any
 from uuid import UUID
 
 import jwt
@@ -50,17 +51,32 @@ class TokenVerifier:
 
     def subject(self, authorization: str | None, tenant_id: UUID | None) -> str:
         """The user behind an ``Authorization`` header, or a 401."""
+        return self._claims(authorization, tenant_id, [self.resource(tenant_id)])["sub"]
+
+    def subject_in_api(self, authorization: str | None, tenant_id: UUID) -> tuple[str, bool]:
+        """As ``subject`` for the API of a company, and whether a company key is needed.
+
+        It is for a token of the common address, which does not say which company it is about.
+        """
+        own = self.resource(tenant_id)
+        claims = self._claims(authorization, tenant_id, [own, self.resource(None)])
+        audience = claims["aud"]
+        return claims["sub"], own not in ([audience] if isinstance(audience, str) else audience)
+
+    def _claims(
+        self, authorization: str | None, tenant_id: UUID | None, audience: Sequence[str]
+    ) -> dict[str, Any]:
         scheme, _, token = (authorization or "").partition(" ")
         token = token.strip()
         if scheme.lower() != "bearer" or not token:
             raise self._login_needed(tenant_id, "du behöver logga in")
         try:
-            claims = jwt.decode(
+            return jwt.decode(
                 token,
                 self._keys.get(str(jwt.get_unverified_header(token).get("kid"))),
                 algorithms=["RS256", "ES256"],
                 issuer=self.issuer,
-                audience=self.resource(tenant_id),
+                audience=audience,
                 leeway=_CLOCK_DIFFERENCE,
                 options={"require": ["exp", "iss", "aud", "sub"]},
             )
@@ -69,7 +85,6 @@ class TokenVerifier:
             raise self._login_needed(
                 tenant_id, "inloggningen gäller inte, logga in igen", ', error="invalid_token"'
             ) from None
-        return claims["sub"]
 
     def _login_needed(self, tenant_id: UUID | None, detail: str, error: str = "") -> ApiError:
         where = f"{self._base_url}{metadata_path(tenant_id)}"
