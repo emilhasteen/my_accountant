@@ -66,9 +66,9 @@ vad avvikelsen berodde på och vem som godkände.
 - Utdragen för ett konto bildar en tidslinje. Gäller två utdrag samma dag gäller det som
   lades in senast för den dagen, och det äldre fortfarande för sina övriga dagar. Ett
   utdrag får alltså täcka flera perioder eller en del av en.
-- Bokföringens sida är huvudbokens rader för kontot, som Emil tar ut som en fil ur Fortnox
-  tills hämtningen finns. De sparas som ett inläst utdrag och skrivs aldrig i kopian av
-  Fortnox, som bara hämtningen skriver.
+- Bokföringens sida är huvudbokens rader för kontot. De läses ur kopian av Fortnox
+  (`minne/avstamning-ur-kopian`), och annars ur en fil som Emil tar ut. Filen sparas som ett
+  inläst utdrag och skrivs aldrig i kopian, som bara hämtningen skriver.
 - Bankens kontonummer sparas inte, bara namnet som Emil har gett kontot.
 
 ### Avstämningen
@@ -97,5 +97,4 @@ vad avvikelsen berodde på och vem som godkände.
 ## Utanför
 
 - Originalfilerna. Bara det tolkade innehållet och filens namn sparas.
-- Bokföringens sida ur kopian. När `fortnox/hamtning` har ingående balanser läggs kopian
-  till som källa, och inläst huvudbok behövs inte längre.
+- Bokföringens sida ur kopian (`minne/avstamning-ur-kopian`).

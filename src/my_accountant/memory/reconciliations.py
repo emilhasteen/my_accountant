@@ -1,7 +1,7 @@
 """What a company reconciles, the documents for it, and what was approved.
 
-A reconciliation is computed at every call from what was read in. Nothing is ever changed or
-deleted, and nothing is written to Fortnox or to the copy of it.
+A reconciliation is computed at every call from what was read in and from the copy of Fortnox.
+Nothing is ever changed or deleted, and nothing is written to Fortnox or to the copy of it.
 """
 
 from __future__ import annotations
@@ -17,10 +17,12 @@ from enum import StrEnum
 from itertools import pairwise
 from typing import Any
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import Connection, RowMapping, bindparam, text
 from sqlalchemy.dialects.postgresql import JSONB
 
+from my_accountant.db.copy import LedgerCopy, OpeningBalancesMissing, YearNotFetched
 from my_accountant.db.rows import query_all
 from my_accountant.ledger.accounts import AccountNumber
 from my_accountant.ledger.calendar import Interval
@@ -37,6 +39,7 @@ from my_accountant.ledger.reconciliation import (
     SubledgerReconciliation,
     SubledgerRow,
     Unmatched,
+    book_statement,
     due_accounts,
     reconcile_bank,
     reconcile_subledger,
@@ -46,6 +49,7 @@ from my_accountant.memory.profile import ProfileError, ProfileErrorCode, Profile
 from my_accountant.rules.booking import AccountingMethod
 
 _DAY = timedelta(days=1)
+_SWEDEN = ZoneInfo("Europe/Stockholm")
 
 
 class Status(StrEnum):
@@ -76,7 +80,18 @@ class Source(StrEnum):
     SUBLEDGER = "SUBLEDGER"
 
 
+class OpeningSource(StrEnum):
+    """Where the balance comes from that a year in the copy begins with."""
+
+    FORTNOX = "FORTNOX"
+    PREVIOUS_YEAR = "PREVIOUS_YEAR"
+    """Fortnox has none yet, so it is what the year before ended with."""
+    FIRST_YEAR = "FIRST_YEAR"
+    """Counted from zero, since Fortnox has none and no year before."""
+
+
 class RefusalCode(StrEnum):
+    ALREADY_FETCHED = "ALREADY_FETCHED"
     ACCOUNT_TAKEN = "ACCOUNT_TAKEN"
     WRONG_DATE = "WRONG_DATE"
     NOT_DUE = "NOT_DUE"
@@ -131,6 +146,14 @@ class Approval:
 
 
 @dataclass(frozen=True, slots=True)
+class BookSource:
+    """The copy of Fortnox that the ledger's side comes from."""
+
+    fetched_at: datetime
+    opening: OpeningSource
+
+
+@dataclass(frozen=True, slots=True)
 class AccountReconciliation:
     account: ReconciliationAccount
     month: Period
@@ -146,6 +169,19 @@ class AccountReconciliation:
     """Only one that was given for these figures."""
     approval: Approval | None
     """The one that applies, even when the figures have changed since."""
+    book_source: BookSource | None
+    """For the year that the period ends in. None if the copy has no day of it there."""
+
+
+@dataclass(frozen=True, slots=True)
+class _FetchedYear:
+    """A year in the copy, and how much of it is known."""
+
+    year: FinancialYear
+    end: date
+    """The day of the fetch, or the end of the year if that was before."""
+    opening: dict[AccountNumber, Money]
+    source: BookSource
 
 
 @dataclass(frozen=True, slots=True)
@@ -300,6 +336,15 @@ class ReconciliationStore:
         self._lock()
         if not any(ledger_account in account.accounts for account in self.accounts()):
             raise LookupError(f"{ledger_account.value} stäms inte av")
+        fetched = _Timeline(self._from_copy(ledger_account), Source.BOOK, ledger_account)
+        found = fetched.between(statement.start, statement.end)
+        if isinstance(found, Statement) or all(m.jump is not None for m in found):
+            last = max(year.source.fetched_at for year in self._fetched_years())
+            raise ReconciliationRefused(
+                RefusalCode.ALREADY_FETCHED,
+                f"bokföringen för {ledger_account.value} hämtades från Fortnox"
+                f" {last.astimezone(_SWEDEN).date()} och används redan för de dagarna",
+            )
         self._add_statement(statement, file_name, by, ledger_account=ledger_account.value)
 
     def _add_statement(self, statement: Statement, file_name: str, by: str, **of: object) -> None:
@@ -391,6 +436,7 @@ class ReconciliationStore:
             computed.groups,
             explanation,
             approval,
+            self._book_source(computed.start, computed.end),
         )
 
     def _compute(
@@ -614,10 +660,74 @@ class ReconciliationStore:
     def _book(self, number: AccountNumber) -> _Timeline:
         return self._once(
             ("book", number.value),
+            # The copy comes last, so that it decides each day that it has.
             lambda: _Timeline(
-                self._statements("ledger_account = :key", number.value), Source.BOOK, number
+                self._statements("ledger_account = :key", number.value) + self._from_copy(number),
+                Source.BOOK,
+                number,
             ),
         )
+
+    def _from_copy(self, number: AccountNumber) -> list[Statement]:
+        """The account in every year that has been fetched, up to the day of the fetch."""
+        copy = LedgerCopy(self._conn)
+        return [
+            book_statement(
+                fetched.year.start,
+                fetched.end,
+                fetched.opening.get(number, Money(0)),
+                (
+                    Row(row.booking_date, f"{row.number} {row.text}".strip(), row.amount)
+                    for row in copy.account_rows(
+                        fetched.year, number, fetched.year.start, fetched.end
+                    )
+                    if row.amount != Money(0)
+                ),
+            )
+            for fetched in self._fetched_years()
+        ]
+
+    def _fetched_years(self) -> list[_FetchedYear]:
+        return self._once("fetched years", self._read_fetched_years)
+
+    def _read_fetched_years(self) -> list[_FetchedYear]:
+        """The years in the copy whose opening balances are known, oldest first."""
+        copy = LedgerCopy(self._conn)
+        years = copy.financial_years()
+        found: list[_FetchedYear] = []
+        for year in years:
+            before = found[-1] if found and found[-1].year.end + _DAY == year.start else None
+            opening: dict[AccountNumber, Money]
+            source = OpeningSource.FORTNOX
+            try:
+                opening = copy.opening_balances(year)
+            except YearNotFetched:
+                continue
+            except OpeningBalancesMissing:
+                if before:
+                    opening = dict(before.opening)
+                    for number, change in copy.balances(before.year).items():
+                        opening[number] = opening.get(number, Money(0)) + change
+                    source = OpeningSource.PREVIOUS_YEAR
+                    if before.source.opening == OpeningSource.FIRST_YEAR:
+                        source = OpeningSource.FIRST_YEAR
+                elif year == years[0]:
+                    opening, source = {}, OpeningSource.FIRST_YEAR
+                else:
+                    continue
+            fetched_at = copy.complete_as_of(year)
+            assert fetched_at is not None  # or there would be no answer about the balances
+            end = min(year.end, fetched_at.astimezone(_SWEDEN).date())
+            # A year that had not begun when it was fetched has no day that is known.
+            if end >= year.start:
+                found.append(_FetchedYear(year, end, opening, BookSource(fetched_at, source)))
+        return found
+
+    def _book_source(self, start: date, end: date) -> BookSource | None:
+        for fetched in self._fetched_years():
+            if fetched.year.start <= end <= fetched.year.end and fetched.end >= start:
+                return fetched.source
+        return None
 
     def _statements(self, condition: str, key: object) -> list[Statement]:
         """The statements in the order they were read in."""
