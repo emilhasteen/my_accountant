@@ -1,9 +1,9 @@
 ---
 name: kalender
-description: Visar kommande och försenade frister som moms, skatter och bokslut, för ett bolag eller alla. Använd vid /kalender, /kalender alla, "vad är på gång?" eller "vilka frister har jag?".
+description: Visar kommande och försenade frister som moms, skatter och bokslut, för ett bolag eller alla. Använd vid /kalender, /kalender lista, /kalender alla, "vad är på gång?" eller "vilka frister har jag?".
 ---
 
-# /kalender [alla] [tid]
+# /kalender [lista] [alla] [tid]
 
 Visar kalendern ur Agabdoc MCP. Läser bara, ändrar inget. För att markera något som
 klart, använd `klar`.
@@ -17,6 +17,10 @@ klart, använd `klar`.
 2. **Hämta.**
    - Utan tid: anropa utan datum. Då kommer 90 dagar framåt, allt försenat och det som
      blev klart de senaste 30 dagarna.
+   - "lista" utan tid: det som inte är klart, från hur långt bak som helst till och med två
+     veckor framåt. Skicka bara `till`, dagens datum plus 14 dagar, aldrig `fran`. Ta bort
+     rader med status `klar`, men ändra inte numren på resten. Blir inget kvar: säg att
+     inget är försenat eller ska göras de närmaste två veckorna. Gäller även "lista alla".
    - "till juni" eller "resten av året": skicka bara `till`, så att det försenade är med.
    - "i mars" eller "under 2027": skicka både `fran` och `till`.
 3. **Visa** en tabell, i den ordning verktyget gav och med samma nummer:
