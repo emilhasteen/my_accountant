@@ -30,7 +30,6 @@ from conftest import Claude, Database, Login, Server, ToolFailed, running
 from httpx2 import Response
 from mcp.client import Client
 from mcp.client.streamable_http import streamable_http_client
-from mcp.types import Tool
 from pytest_bdd import given, parsers, scenario, scenarios, then, when
 from sqlalchemy import text
 
@@ -149,8 +148,6 @@ class Ctx:
     before: dict[str, list[Row]] = field(default_factory=lambda: {})
     failure: ToolFailed | None = None
     response: Response | None = None
-    instructions: list[str] = field(default_factory=lambda: [])
-    tools: list[Tool] = field(default_factory=lambda: [])
 
     def company(self, letter: str, role: Role = Role.MANAGER) -> Company:
         """A company that Emil has a role in."""
@@ -323,11 +320,6 @@ def _(ctx: Ctx) -> None:
     ctx.remove("C")
 
 
-@given("instruktionerna från tenant A:s anslutning och från anslutningen för alla bolag")
-def _(ctx: Ctx) -> None:
-    ctx.instructions = [ctx.company("A").claude.instructions(), ctx.all.instructions()]
-
-
 @when(parsers.parse('alla kalendrar visas den "{day}"'))
 def _(ctx: Ctx, day: str) -> None:
     ctx.today(day)
@@ -372,16 +364,6 @@ def _(ctx: Ctx) -> None:
 @when("den markeras som klar")
 def _(ctx: Ctx) -> None:
     ctx.refused(lambda: ctx.mark(ctx.answer["rader"][0]))
-
-
-@when("verktygen listas")
-def _(ctx: Ctx) -> None:
-    ctx.tools = ctx.all.tools()
-
-
-@when("de läses")
-def _(ctx: Ctx) -> None:
-    assert all(ctx.instructions)
 
 
 @then(parsers.parse('står tenant B:s moms för "{period}" först'))
@@ -473,39 +455,6 @@ def _(ctx: Ctx) -> None:
     assert ctx.failure is not None
     assert codes(ctx.failure) == ["UNKNOWN_ROW"]
     assert ctx.companies["C"].name not in str(ctx.failure)
-
-
-@then(parsers.parse('finns "{first}" och "{second}"'))
-def _(ctx: Ctx, first: str, second: str) -> None:
-    tools = {tool.name: tool for tool in ctx.tools}
-    assert {first, second} <= set(tools)
-    for name, writes in ((first, False), (second, True)):
-        annotations = tools[name].annotations
-        assert annotations is not None and annotations.read_only_hint != writes
-        assert ("anrop_id" in tools[name].input_schema["properties"]) == writes
-
-
-@then("inget verktyg läser eller ändrar något annat än kalendern i ett befintligt bolag")
-def _(ctx: Ctx) -> None:
-    of_one_company = {tool.name for tool in ctx.companies["A"].claude.tools()}
-    assert {tool.name for tool in ctx.tools} & of_one_company == {"klarmarkera"}
-    for tool in ctx.tools:
-        names = tool.input_schema.get("properties", {})
-        assert not [name for name in names if "tenant" in name or "bolag" in name], tool.name
-
-
-@then("säger de att båda kan vara på samtidigt")
-def _(ctx: Ctx) -> None:
-    for instructions in ctx.instructions:
-        assert "Alla bolag" in instructions
-        assert "samtidigt" in instructions
-
-
-@then("att bokföring och ärenden bara gäller tenant A")
-def _(ctx: Ctx) -> None:
-    one, every = ctx.instructions
-    assert "bokföring och ärenden gäller alltid det här bolaget" in one.lower()
-    assert "bokföring och ärenden gäller alltid bolaget" in every.lower()
 
 
 # --- The list ---
