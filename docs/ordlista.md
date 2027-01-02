@@ -48,6 +48,7 @@ Kontexten är på svenska och koden på engelska. Den här tabellen är den enda
 | egen aktivitet | `CustomActivity` | läggs till per bolag, styrs inte av lag |
 | arbetsgivardeklaration | `employer_return` | lämnas per månad |
 | preliminärskatt, debiterad | `preliminary_tax` | F-skatt eller SA-skatt |
+| preliminär inkomstdeklaration | `preliminary_tax_return` | lämnas in, till skillnad från preliminärskatten som betalas |
 | företagsprofil | `CompanyProfile` | per tenant, i databasen |
 | regelpaket | `RulePackage` | versionerad regeldata |
 | regelparameter | `rule_parameter` | t.ex. antal dagar för senareläggning |
